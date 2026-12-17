@@ -39,6 +39,11 @@ export default function Navbar() {
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user ?? null;
 
+  // ড্যাশবোর্ডে ঢুকলে উপরের Navbar দেখাবে না
+  if (pathname.startsWith("/dashboard")) {
+    return null;
+  }
+
   const handleLogout = async () => {
     setIsLoggingOut(true);
 
