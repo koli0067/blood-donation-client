@@ -1,20 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Droplet, Menu, LayoutDashboard, LogOut } from "lucide-react";
-import { toast } from "sonner";
-
-import { Button } from "@/components/ui/button";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
+  ChevronDown,
+  Droplet,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -27,25 +29,41 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { authClient } from "@/lib/auth-client";
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const { data: session, isPending } = authClient.useSession();
+  const user = session?.user ?? null;
 
-  // সাময়িক ডামি Auth State (পরে Better Auth / real user দিয়ে রিপ্লেস করবেন)
-  const [user, setUser] = useState<{
-    name: string;
-    email: string;
-    avatar: string;
-  } | null>(null);
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
 
-  const handleLogout = () => {
-    setUser(null);
-    setMobileOpen(false);
-    toast.success("Logged out successfully");
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        toast.error(error.message || "Could not log out. Please try again.");
+        return;
+      }
+
+      setMobileOpen(false);
+      toast.success("Logged out successfully");
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not log out. Please try again.",
+      );
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
-  // রোল-অনুযায়ী লিংক
   const navLinks = user
     ? [
         { name: "Donation Requests", href: "/donation-requests" },
@@ -54,7 +72,7 @@ export default function Navbar() {
     : [{ name: "Donation Requests", href: "/donation-requests" }];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className="sticky top-0 z-50 w-full border-b border-slate-200/90 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         {/* Logo */}
         <Link
@@ -86,63 +104,91 @@ export default function Navbar() {
             );
           })}
 
-          {!user ? (
-            <Button asChild size="sm">
-              <Link href="/login">Login</Link>
+          {!user && !isPending ? (
+            <Button
+              render={<Link href="/login" />}
+              nativeButton={false}
+              size="sm"
+            >
+              Log in
             </Button>
-          ) : (
+          ) : user ? (
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                  aria-label="User menu"
-                >
-                  <Avatar className="h-9 w-9 border">
-                    <AvatarImage src={user.avatar} alt={user.name} />
-                    <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">
-                      {user.name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                </button>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    className="flex items-center gap-2 rounded-full px-1.5 py-1 transition-colors hover:bg-muted/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    aria-label={`${user.name || "User"} account menu`}
+                  />
+                }
+              >
+                <Avatar className="h-9 w-9 border">
+                  <AvatarImage src={user.image ?? undefined} alt={user.name} />
+                  <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">
+                    {(user.name || user.email || "U").charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="hidden max-w-32 truncate text-sm font-medium sm:inline">
+                  {user.name}
+                </span>
+                <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:inline" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">
-                      {user.name}
-                    </p>
-                    <p className="text-xs leading-none text-muted-foreground truncate">
-                      {user.email}
-                    </p>
-                  </div>
-                </DropdownMenuLabel>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={12}
+                className="w-56"
+              >
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="font-normal">
+                    <div className="flex flex-col space-y-1">
+                      <p className="text-sm font-medium leading-none">
+                        {user.name}
+                      </p>
+                      <p className="text-xs leading-none text-muted-foreground truncate">
+                        {user.email}
+                      </p>
+                    </div>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild className="cursor-pointer">
-                  <Link href="/dashboard" className="flex items-center gap-2">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    render={
+                      <Link
+                        href="/dashboard"
+                        className="flex items-center gap-2"
+                      />
+                    }
+                    className="cursor-pointer"
+                  >
                     <LayoutDashboard className="h-4 w-4" />
                     <span>Dashboard</span>
-                  </Link>
-                </DropdownMenuItem>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={handleLogout}
+                  disabled={isLoggingOut}
                   className="cursor-pointer text-destructive focus:text-destructive"
                 >
                   <LogOut className="h-4 w-4 mr-2" />
-                  <span>Logout</span>
+                  <span>{isLoggingOut ? "Logging out..." : "Log out"}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
+          ) : null}
         </nav>
 
         {/* Mobile Menu (Drawer) */}
         <div className="md:hidden">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu">
-                <Menu className="h-5 w-5" />
-              </Button>
+            <SheetTrigger
+              render={
+                <Button variant="ghost" size="icon" aria-label="Open menu" />
+              }
+            >
+              <Menu className="h-5 w-5" />
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
               <SheetHeader className="text-left">
@@ -158,13 +204,20 @@ export default function Navbar() {
                 {user && (
                   <div className="mb-2 flex items-center gap-3 rounded-lg border p-3">
                     <Avatar className="h-10 w-10">
-                      <AvatarImage src={user.avatar} alt={user.name} />
+                      <AvatarImage
+                        src={user.image ?? undefined}
+                        alt={user.name}
+                      />
                       <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold">
-                        {user.name.charAt(0).toUpperCase()}
+                        {(user.name || user.email || "U")
+                          .charAt(0)
+                          .toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{user.name}</p>
+                      <p className="truncate text-sm font-medium">
+                        {user.name}
+                      </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {user.email}
                       </p>
@@ -187,15 +240,16 @@ export default function Navbar() {
                   </Link>
                 ))}
 
-                {!user ? (
+                {!user && !isPending ? (
                   <Button
-                    asChild
+                    render={<Link href="/login" />}
+                    nativeButton={false}
                     className="mt-2 w-full"
                     onClick={() => setMobileOpen(false)}
                   >
-                    <Link href="/login">Login</Link>
+                    Log in
                   </Button>
-                ) : (
+                ) : user ? (
                   <>
                     <Link
                       href="/dashboard"
@@ -207,14 +261,15 @@ export default function Navbar() {
                     </Link>
                     <Button
                       variant="destructive"
+                      disabled={isLoggingOut}
                       className="mt-2 w-full"
                       onClick={handleLogout}
                     >
                       <LogOut className="mr-2 h-4 w-4" />
-                      Logout
+                      {isLoggingOut ? "Logging out..." : "Log out"}
                     </Button>
                   </>
-                )}
+                ) : null}
               </div>
             </SheetContent>
           </Sheet>

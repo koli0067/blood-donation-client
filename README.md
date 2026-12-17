@@ -20,6 +20,25 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Authentication setup
+
+Set these variables in `.env.local` (do not commit their values):
+
+- `MONGODB_URL` — MongoDB connection string used by Better Auth.
+- `BETTER_AUTH_SECRET` — secret used to sign authentication data.
+- `BETTER_AUTH_URL` — application origin, such as `http://localhost:3000`.
+- `MONGODB_DB_NAME` — optional database name override; by default the database
+  name from `MONGODB_URL` is used.
+- `IMGBB_API_KEY` — ImgBB key used by the server-side avatar upload route. The
+  route also supports `NEXT_PUBLIC_IMGBB_API_KEY` for existing local setups.
+
+Registration creates an account with the `donor` role and `active` status.
+Email verification and password reset are not enabled. Avatar uploads accept
+JPG, PNG, and WebP files up to 5 MB.
+After login, users enter `/dashboard`; the page displays the role stored in the
+Better Auth user session (`donor`, `volunteer`, or `admin`). To see a changed
+MongoDB role, log out and back in so the session is refreshed.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

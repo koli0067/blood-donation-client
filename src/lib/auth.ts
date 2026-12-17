@@ -1,15 +1,80 @@
+import { setServers } from "node:dns";
+import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
 import { MongoClient } from "mongodb";
-import { mongodbAdapter } from "@better-auth/mongo-adapter";
 
-const client = new MongoClient("mongodb://localhost:27017/database");
-const db = client.db();
+const mongoUrl = process.env.MONGODB_URL;
+const authSecret = process.env.BETTER_AUTH_SECRET;
+const authUrl = process.env.BETTER_AUTH_URL;
+
+if (!mongoUrl) {
+  throw new Error("MONGODB_URL is required to initialize authentication.");
+}
+
+if (mongoUrl.startsWith("mongodb+srv://")) {
+  setServers(["8.8.8.8", "1.1.1.1"]);
+}
+
+if (!authSecret) {
+  throw new Error(
+    "BETTER_AUTH_SECRET is required to initialize authentication.",
+  );
+}
+
+if (!authUrl) {
+  throw new Error("BETTER_AUTH_URL is required to initialize authentication.");
+}
+
+declare global {
+  var bloodLinkMongoClient: MongoClient | undefined;
+}
+
+const client =
+  globalThis.bloodLinkMongoClient ??
+  new MongoClient(mongoUrl, { serverSelectionTimeoutMS: 10_000 });
+
+if (process.env.NODE_ENV !== "production") {
+  globalThis.bloodLinkMongoClient = client;
+}
+
+const database = process.env.MONGODB_DB_NAME
+  ? client.db(process.env.MONGODB_DB_NAME)
+  : client.db();
 
 export const auth = betterAuth({
-     emailAndPassword: { 
-    enabled: true, 
+  baseURL: authUrl,
+  secret: authSecret,
+  database: mongodbAdapter(database, { client }),
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: false,
   },
-  database: mongodbAdapter(db, {
-    client,
-  }),
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "donor",
+        input: false,
+      },
+      status: {
+        type: "string",
+        required: false,
+        defaultValue: "active",
+        input: false,
+      },
+      bloodGroup: {
+        type: "string",
+        required: true,
+      },
+      district: {
+        type: "string",
+        required: true,
+      },
+      upazila: {
+        type: "string",
+        required: true,
+      },
+    },
+  },
 });
