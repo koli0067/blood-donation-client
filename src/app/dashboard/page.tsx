@@ -151,6 +151,7 @@ export default function DashboardOverviewPage() {
       const params = new URLSearchParams({ page: "1", limit: "5" });
       const res = await fetch(`${DONATIONS_API}?${params.toString()}`, {
         credentials: "include",
+        cache: "no-store",
       });
       const json = (await res.json()) as {
         success?: boolean;
@@ -243,7 +244,11 @@ export default function DashboardOverviewPage() {
         throw new Error(json.message || "Failed to update status");
       }
       toast.success(`Request marked as ${nextStatus}`);
-      fetchRecentRequests();
+      if (isAdminOrVolunteer) {
+        await fetchAdminRecentDonations();
+      } else {
+        await fetchRecentRequests();
+      }
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Could not update status",
@@ -412,7 +417,7 @@ export default function DashboardOverviewPage() {
                       <th className="px-4 py-3 font-medium">Blood</th>
                       <th className="px-4 py-3 font-medium">Status</th>
                       <th className="px-4 py-3 text-right font-medium">
-                        Action
+                        Actions
                       </th>
                     </tr>
                   </thead>
@@ -450,13 +455,43 @@ export default function DashboardOverviewPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <Link
-                              href={`/donation-requests/${item._id}`}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-primary"
-                            >
-                              View
-                              <Eye className="h-3.5 w-3.5" />
-                            </Link>
+                            <span className="inline-flex items-center justify-end gap-1.5">
+                              {item.status === "inprogress" && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-xs text-emerald-700"
+                                    onClick={() =>
+                                      handleStatusChange(item._id, "done")
+                                    }
+                                  >
+                                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                                    Done
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-xs text-rose-700"
+                                    onClick={() =>
+                                      handleStatusChange(item._id, "canceled")
+                                    }
+                                  >
+                                    <XCircle className="mr-1 h-3.5 w-3.5" />
+                                    Cancel
+                                  </Button>
+                                </>
+                              )}
+                              <Link
+                                href={`/donation-requests/${item._id}`}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-primary"
+                              >
+                                View
+                                <Eye className="h-3.5 w-3.5" />
+                              </Link>
+                            </span>
                           </td>
                         </tr>
                       );
