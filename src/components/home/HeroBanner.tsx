@@ -53,7 +53,7 @@ export default function HeroBanner() {
               <ArrowRight className="h-4 w-4" />
             </Button>
             <Button
-              render={<Link href="/search" />}
+              render={<Link href="/donation-requests" />}
               nativeButton={false}
               variant="outline"
               size="lg"
