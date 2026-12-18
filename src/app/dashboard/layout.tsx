@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   User,
   Users,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -59,6 +60,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
       icon: HeartHandshake,
     },
     { label: "Profile", href: "/dashboard/profile", icon: User },
+    { label: "Funding", href: "/funding", icon: Wallet},
   ],
   volunteer: [
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -74,6 +76,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
       icon: ListChecks,
     },
     { label: "Profile", href: "/dashboard/profile", icon: User },
+    { label: "Funding", href: "/funding", icon: Wallet},
   ],
   admin: [
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -84,6 +87,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     },
     { label: "All Users", href: "/dashboard/all-users", icon: Users },
     { label: "Profile", href: "/dashboard/profile", icon: User },
+    { label: "Funding", href: "/funding", icon: Wallet},
   ],
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowRight,
   CheckCircle2,
   Droplets,
   Eye,
@@ -8,6 +9,7 @@ import {
   LayoutDashboard,
   Pencil,
   Trash2,
+  UserCheck,
   Users,
   XCircle,
 } from "lucide-react";
@@ -70,6 +72,10 @@ export default function DashboardOverviewPage() {
     totalFunds: 0,
   });
   const [statsLoading, setStatsLoading] = useState(true);
+  const [adminRecentDonations, setAdminRecentDonations] = useState<
+    DonationItem[]
+  >([]);
+  const [adminDonationsLoading, setAdminDonationsLoading] = useState(true);
 
   // Donor state
   const [recentRequests, setRecentRequests] = useState<DonationItem[]>([]);
@@ -104,6 +110,30 @@ export default function DashboardOverviewPage() {
       );
     } finally {
       setStatsLoading(false);
+    }
+  }, [authPending, isAdminOrVolunteer]);
+
+  const fetchAdminRecentDonations = useCallback(async () => {
+    if (authPending || !isAdminOrVolunteer) return;
+    setAdminDonationsLoading(true);
+    try {
+      const params = new URLSearchParams({ page: "1", limit: "5" });
+      const res = await fetch(`${DONATIONS_API}?${params.toString()}`, {
+        credentials: "include",
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        data?: DonationItem[];
+        message?: string;
+      };
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to load recent requests");
+      }
+      setAdminRecentDonations((json.data ?? []).slice(0, 5));
+    } catch {
+      setAdminRecentDonations([]);
+    } finally {
+      setAdminDonationsLoading(false);
     }
   }, [authPending, isAdminOrVolunteer]);
 
@@ -146,10 +176,16 @@ export default function DashboardOverviewPage() {
   useEffect(() => {
     if (isAdminOrVolunteer) {
       fetchStats();
+      fetchAdminRecentDonations();
     } else {
       fetchRecentRequests();
     }
-  }, [fetchRecentRequests, fetchStats, isAdminOrVolunteer]);
+  }, [
+    fetchAdminRecentDonations,
+    fetchRecentRequests,
+    fetchStats,
+    isAdminOrVolunteer,
+  ]);
 
   const handleStatusChange = async (
     id: string,
@@ -288,6 +324,152 @@ export default function DashboardOverviewPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Recent Requests + Quick Actions */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs lg:col-span-2">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Recent requests
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Latest blood donation requests across the platform
+                </p>
+              </div>
+              <Link
+                href="/dashboard/all-blood-donation-request"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                View all
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            {adminDonationsLoading ? (
+              <div className="p-6 text-sm text-slate-500">
+                Loading recent requests...
+              </div>
+            ) : adminRecentDonations.length === 0 ? (
+              <div className="p-6 text-sm text-slate-500">
+                No recent donation requests to display.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full whitespace-nowrap text-left text-sm">
+                  <thead className="border-b bg-slate-50/80 text-xs text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Recipient</th>
+                      <th className="px-4 py-3 font-medium">Location</th>
+                      <th className="px-4 py-3 font-medium">Blood</th>
+                      <th className="px-4 py-3 font-medium">Status</th>
+                      <th className="px-4 py-3 text-right font-medium">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {adminRecentDonations.map((item) => {
+                      const loc = [
+                        item.recipientDistrict,
+                        item.recipientUpazila,
+                      ]
+                        .filter(Boolean)
+                        .join(", ");
+                      return (
+                        <tr
+                          key={item._id}
+                          className="border-b last:border-0 hover:bg-slate-50/60"
+                        >
+                          <td className="px-4 py-3 font-medium text-slate-900">
+                            {item.recipientName}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">
+                            {loc || "—"}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                              {item.bloodGroup || "—"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                                STATUS_BADGE[item.status]
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <Link
+                              href={`/donation-requests/${item._id}`}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-primary"
+                            >
+                              View
+                              <Eye className="h-3.5 w-3.5" />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Quick Actions
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Shortcuts for common management tasks
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <Link
+                href="/donation-requests"
+                className="flex items-center justify-between rounded-xl border border-slate-200/80 p-3.5 transition hover:border-rose-200 hover:bg-rose-50/40"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-primary">
+                    <Droplets className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">
+                      Browse requests
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      See public donation listings
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-slate-400" />
+              </Link>
+
+              <Link
+                href="/dashboard/profile"
+                className="flex items-center justify-between rounded-xl border border-slate-200/80 p-3.5 transition hover:border-rose-200 hover:bg-rose-50/40"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                    <UserCheck className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">
+                      Update profile
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Edit account & blood details
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-slate-400" />
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     );
