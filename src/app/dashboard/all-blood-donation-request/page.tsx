@@ -57,6 +57,7 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 export default function AllBloodDonationRequestPage() {
   const { data: session } = authClient.useSession();
   const isAdmin = session?.user.role === "admin";
+  const isVolunteer = session?.user.role === "volunteer";
   const [requests, setRequests] = useState<DonationRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | DonationStatus>(
@@ -302,7 +303,7 @@ export default function AllBloodDonationRequestPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="inline-flex items-center gap-1.5">
-                          {item.status === "inprogress" && (
+                          {!isVolunteer && item.status === "inprogress" && (
                             <>
                               <Button
                                 type="button"
@@ -375,38 +376,67 @@ export default function AllBloodDonationRequestPage() {
                               <MoreVertical className="h-4 w-4" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-48">
-                              {item.status !== "done" && (
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    handleStatusUpdate(item._id, "done")
-                                  }
-                                  className="cursor-pointer text-emerald-700 focus:text-emerald-700"
-                                >
-                                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                                  Mark as Done
-                                </DropdownMenuItem>
-                              )}
-                              {item.status !== "canceled" && (
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    handleStatusUpdate(item._id, "canceled")
-                                  }
-                                  className="cursor-pointer text-amber-700 focus:text-amber-700"
-                                >
-                                  <XCircle className="mr-2 h-4 w-4" />
-                                  Cancel Request
-                                </DropdownMenuItem>
-                              )}
-                              {item.status !== "inprogress" && (
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    handleStatusUpdate(item._id, "inprogress")
-                                  }
-                                  className="cursor-pointer"
-                                >
-                                  <Clock className="mr-2 h-4 w-4" />
-                                  Mark In Progress
-                                </DropdownMenuItem>
+                              {isVolunteer ? (
+                                (
+                                  [
+                                    "pending",
+                                    "inprogress",
+                                    "done",
+                                    "canceled",
+                                  ] as const
+                                ).map((status) => (
+                                  <DropdownMenuItem
+                                    key={status}
+                                    disabled={status === item.status}
+                                    onClick={() =>
+                                      handleStatusUpdate(item._id, status)
+                                    }
+                                    className="cursor-pointer capitalize"
+                                  >
+                                    {status === "inprogress"
+                                      ? "In Progress"
+                                      : status}
+                                  </DropdownMenuItem>
+                                ))
+                              ) : (
+                                <>
+                                  {item.status !== "done" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        handleStatusUpdate(item._id, "done")
+                                      }
+                                      className="cursor-pointer text-emerald-700 focus:text-emerald-700"
+                                    >
+                                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                                      Mark as Done
+                                    </DropdownMenuItem>
+                                  )}
+                                  {item.status !== "canceled" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        handleStatusUpdate(item._id, "canceled")
+                                      }
+                                      className="cursor-pointer text-amber-700 focus:text-amber-700"
+                                    >
+                                      <XCircle className="mr-2 h-4 w-4" />
+                                      Cancel Request
+                                    </DropdownMenuItem>
+                                  )}
+                                  {item.status !== "inprogress" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        handleStatusUpdate(
+                                          item._id,
+                                          "inprogress",
+                                        )
+                                      }
+                                      className="cursor-pointer"
+                                    >
+                                      <Clock className="mr-2 h-4 w-4" />
+                                      Mark In Progress
+                                    </DropdownMenuItem>
+                                  )}
+                                </>
                               )}
                               {isAdmin && (
                                 <>

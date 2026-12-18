@@ -7,6 +7,7 @@ import {
   Eye,
   HeartHandshake,
   LayoutDashboard,
+  MoreVertical,
   Pencil,
   Trash2,
   UserCheck,
@@ -18,6 +19,12 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
 import {
   type FundingResponse,
@@ -225,10 +232,7 @@ export default function DashboardOverviewPage() {
     isAdminOrVolunteer,
   ]);
 
-  const handleStatusChange = async (
-    id: string,
-    nextStatus: "done" | "canceled",
-  ) => {
+  const handleStatusChange = async (id: string, nextStatus: DonationStatus) => {
     try {
       const sessionToken = session?.session.token;
       if (!sessionToken) {
@@ -393,129 +397,179 @@ export default function DashboardOverviewPage() {
         </div>
 
         {/* Recent Requests + Quick Actions */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">
-              Recent requests
-            </h2>
-            <p className="text-xs text-slate-500">
-              Latest blood donation requests across the platform
-            </p>
+        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Recent requests
+              </h2>
+              <p className="text-xs text-slate-500">
+                Latest blood donation requests across the platform
+              </p>
+            </div>
+            <Link
+              href="/dashboard/all-blood-donation-request"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              View all
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-          <Link
-            href="/dashboard/all-blood-donation-request"
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
-          >
-            View all
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
 
-        {adminDonationsLoading ? (
-          <div className="p-6 text-sm text-slate-500">
-            Loading recent requests...
-          </div>
-        ) : adminRecentDonations.length === 0 ? (
-          <div className="p-6 text-sm text-slate-500">
-            No recent donation requests to display.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-left text-sm">
-              <thead className="border-b bg-slate-50/80 text-xs text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Recipient</th>
-                  <th className="px-4 py-3 font-medium">Location</th>
-                  <th className="px-4 py-3 font-medium">Blood</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {adminRecentDonations.map((item) => {
-                  const loc = [item.recipientDistrict, item.recipientUpazila]
-                    .filter(Boolean)
-                    .join(", ");
-                  return (
-                    <tr
-                      key={item._id}
-                      className="border-b last:border-0 hover:bg-slate-50/60"
-                    >
-                      <td className="px-4 py-3 font-medium text-slate-900">
-                        {item.recipientName}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">{loc || "—"}</td>
-                      <td className="px-4 py-3">
-                        <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
-                          {item.bloodGroup || "—"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
-                            STATUS_BADGE[item.status]
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          {item.status === "inprogress" && (
-                            <>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-7 shrink-0 px-2 text-xs text-emerald-700"
-                                onClick={() => handleStatusChange(item._id, "done")}
-                              >
-                                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                                Done
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-7 shrink-0 px-2 text-xs text-rose-700"
-                                onClick={() =>
-                                  handleStatusChange(item._id, "canceled")
-                                }
-                              >
-                                <XCircle className="mr-1 h-3.5 w-3.5" />
-                                Cancel
-                              </Button>
-                            </>
-                          )}
+          {adminDonationsLoading ? (
+            <div className="p-6 text-sm text-slate-500">
+              Loading recent requests...
+            </div>
+          ) : adminRecentDonations.length === 0 ? (
+            <div className="p-6 text-sm text-slate-500">
+              No recent donation requests to display.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full whitespace-nowrap text-left text-sm">
+                <thead className="border-b bg-slate-50/80 text-xs text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Recipient</th>
+                    <th className="px-4 py-3 font-medium">Location</th>
+                    <th className="px-4 py-3 font-medium">Blood</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 text-right font-medium">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {adminRecentDonations.map((item) => {
+                    const loc = [item.recipientDistrict, item.recipientUpazila]
+                      .filter(Boolean)
+                      .join(", ");
+                    return (
+                      <tr
+                        key={item._id}
+                        className="border-b last:border-0 hover:bg-slate-50/60"
+                      >
+                        <td className="px-4 py-3 font-medium text-slate-900">
+                          {item.recipientName}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {loc || "—"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                            {item.bloodGroup || "—"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                              STATUS_BADGE[item.status]
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            {userRole === "admin" &&
+                              item.status === "inprogress" && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 shrink-0 px-2 text-xs text-emerald-700"
+                                    onClick={() =>
+                                      handleStatusChange(item._id, "done")
+                                    }
+                                  >
+                                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                                    Done
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 shrink-0 px-2 text-xs text-rose-700"
+                                    onClick={() =>
+                                      handleStatusChange(item._id, "canceled")
+                                    }
+                                  >
+                                    <XCircle className="mr-1 h-3.5 w-3.5" />
+                                    Cancel
+                                  </Button>
+                                </>
+                              )}
 
-                          {userRole === "admin" && (
+                            {userRole === "volunteer" && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Update status for ${item.recipientName}`}
+                                    />
+                                  }
+                                >
+                                  <MoreVertical className="h-4 w-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                  align="end"
+                                  className="w-44"
+                                >
+                                  {(
+                                    [
+                                      "pending",
+                                      "inprogress",
+                                      "done",
+                                      "canceled",
+                                    ] as const
+                                  ).map((status) => (
+                                    <DropdownMenuItem
+                                      key={status}
+                                      disabled={status === item.status}
+                                      onClick={() =>
+                                        handleStatusChange(item._id, status)
+                                      }
+                                      className="cursor-pointer capitalize"
+                                    >
+                                      {status === "inprogress"
+                                        ? "In Progress"
+                                        : status}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+
+                            {userRole === "admin" && (
+                              <Link
+                                href={`/dashboard/edit-donation-request/${item._id}`}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Edit
+                              </Link>
+                            )}
+
                             <Link
-                              href={`/dashboard/edit-donation-request/${item._id}`}
+                              href={`/donation-requests/${item._id}`}
                               className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
-                              Edit
+                              <Eye className="h-3.5 w-3.5" />
+                              View
                             </Link>
-                          )}
-
-                          <Link
-                            href={`/donation-requests/${item._id}`}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            View
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
