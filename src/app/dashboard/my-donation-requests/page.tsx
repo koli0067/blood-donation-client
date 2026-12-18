@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
 
 type DonationStatus = "pending" | "inprogress" | "done" | "canceled";
 
@@ -31,10 +32,6 @@ type DonationItem = {
   } | null;
 };
 
-type SessionUser = {
-  email?: string;
-};
-
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -50,8 +47,8 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 };
 
 export default function MyDonationRequestsPage() {
-  const [userEmail, setUserEmail] = useState("");
-  const [emailReady, setEmailReady] = useState(false);
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const userEmail = session?.user.email?.trim().toLowerCase() ?? "";
   const [requests, setRequests] = useState<DonationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | DonationStatus>(
@@ -62,40 +59,8 @@ export default function MyDonationRequestsPage() {
   const [totalItems, setTotalItems] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<DonationItem | null>(null);
 
-  useEffect(() => {
-    const raw =
-      typeof window !== "undefined" ? localStorage.getItem("user") : null;
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as SessionUser;
-        if (parsed.email) {
-          setUserEmail(parsed.email.trim().toLowerCase());
-          setEmailReady(true);
-          return;
-        }
-      } catch {
-        // ignore invalid json
-      }
-    }
-
-    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { user?: SessionUser; data?: SessionUser } | null) => {
-        const u = data?.user ?? data?.data;
-        if (u?.email) {
-          setUserEmail(u.email.trim().toLowerCase());
-        }
-      })
-      .catch(() => {
-        // ignore if endpoint is not present
-      })
-      .finally(() => {
-        setEmailReady(true);
-      });
-  }, []);
-
   const fetchMyRequests = useCallback(async () => {
-    if (!emailReady) return;
+    if (sessionPending) return;
     if (!userEmail) {
       setRequests([]);
       setLoading(false);
@@ -145,7 +110,7 @@ export default function MyDonationRequestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, emailReady, statusFilter, userEmail]);
+  }, [currentPage, sessionPending, statusFilter, userEmail]);
 
   useEffect(() => {
     fetchMyRequests();

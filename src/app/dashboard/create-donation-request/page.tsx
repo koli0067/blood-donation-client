@@ -2,11 +2,12 @@
 
 import { Droplets } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { authClient } from "@/lib/auth-client";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -59,18 +60,12 @@ const DISTRICT_UPAZILAS: Record<string, string[]> = {
   ],
 };
 
-type SessionUser = {
-  name?: string;
-  email?: string;
-  status?: "active" | "blocked";
-};
-
 export default function CreateDonationRequestPage() {
   const router = useRouter();
-
-  const [requesterName, setRequesterName] = useState("");
-  const [requesterEmail, setRequesterEmail] = useState("");
-  const [userStatus, setUserStatus] = useState<"active" | "blocked">("active");
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const requesterName = session?.user.name ?? "";
+  const requesterEmail = session?.user.email ?? "";
+  const userStatus = session?.user.status === "blocked" ? "blocked" : "active";
 
   const [recipientName, setRecipientName] = useState("");
   const [recipientDistrict, setRecipientDistrict] = useState("");
@@ -83,36 +78,6 @@ export default function CreateDonationRequestPage() {
   const [requestMessage, setRequestMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const applyUser = (u: SessionUser | null | undefined) => {
-      if (!u) return;
-      if (u.name) setRequesterName(u.name);
-      if (u.email) setRequesterEmail(u.email);
-      if (u.status === "blocked") setUserStatus("blocked");
-      else if (u.status === "active") setUserStatus("active");
-    };
-
-    const rawUser =
-      typeof window !== "undefined" ? localStorage.getItem("user") : null;
-    if (rawUser) {
-      try {
-        applyUser(JSON.parse(rawUser) as SessionUser);
-      } catch {
-        // ignore invalid json
-      }
-    }
-
-    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { user?: SessionUser; data?: SessionUser } | null) => {
-        const fetchedUser = data?.user ?? data?.data;
-        if (fetchedUser) applyUser(fetchedUser);
-      })
-      .catch(() => {
-        // ignore if endpoint isn't present
-      });
-  }, []);
-
   const upazilaOptions = useMemo(() => {
     if (!recipientDistrict) return [];
     return DISTRICT_UPAZILAS[recipientDistrict] ?? [];
@@ -120,6 +85,11 @@ export default function CreateDonationRequestPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
+    if (sessionPending || !session) {
+      toast.error("Your account session is not ready. Please try again.");
+      return;
+    }
 
     if (userStatus === "blocked") {
       toast.error(
@@ -410,7 +380,12 @@ export default function CreateDonationRequestPage() {
         <div className="flex justify-end">
           <Button
             type="submit"
-            disabled={submitting || userStatus === "blocked"}
+            disabled={
+              submitting ||
+              sessionPending ||
+              !session ||
+              userStatus === "blocked"
+            }
           >
             {submitting ? "Submitting..." : "Request"}
           </Button>
