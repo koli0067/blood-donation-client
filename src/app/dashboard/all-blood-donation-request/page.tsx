@@ -4,10 +4,13 @@ import {
   CheckCircle2,
   Clock,
   Droplets,
+  Eye,
   MoreVertical,
+  Pencil,
   Trash2,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -19,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { authClient } from "@/lib/auth-client";
 
 type DonationStatus = "pending" | "inprogress" | "done" | "canceled";
 
@@ -40,8 +44,7 @@ type DonationRequestRow = {
   } | null;
 };
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const ITEMS_PER_PAGE = 5;
 
 const STATUS_BADGE: Record<DonationStatus, string> = {
@@ -52,6 +55,8 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 };
 
 export default function AllBloodDonationRequestPage() {
+  const { data: session } = authClient.useSession();
+  const isAdmin = session?.user.role === "admin";
   const [requests, setRequests] = useState<DonationRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | DonationStatus>(
@@ -113,19 +118,27 @@ export default function AllBloodDonationRequestPage() {
     fetchRequests();
   }, [fetchRequests]);
 
-  const handleStatusUpdate = async (
-    id: string,
-    nextStatus: DonationStatus,
-  ) => {
+  const handleStatusUpdate = async (id: string, nextStatus: DonationStatus) => {
     try {
+      const sessionToken = session?.session.token;
+      if (!sessionToken) {
+        throw new Error("Please log in to update this donation request.");
+      }
+
       const res = await fetch(`${API_BASE}/api/admin/donations/${id}/status`, {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionToken}`,
+        },
         body: JSON.stringify({ status: nextStatus }),
       });
 
-      const json = (await res.json()) as { success?: boolean; message?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+      };
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to update status");
       }
@@ -141,12 +154,21 @@ export default function AllBloodDonationRequestPage() {
 
   const handleDelete = async (id: string) => {
     try {
+      const sessionToken = session?.session.token;
+      if (!sessionToken) {
+        throw new Error("Please log in to delete this donation request.");
+      }
+
       const res = await fetch(`${API_BASE}/api/admin/donations/${id}`, {
         method: "DELETE",
         credentials: "include",
+        headers: { Authorization: `Bearer ${sessionToken}` },
       });
 
-      const json = (await res.json()) as { success?: boolean; message?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+      };
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to delete request");
       }
@@ -178,25 +200,25 @@ export default function AllBloodDonationRequestPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(
-            ["all", "pending", "inprogress", "done", "canceled"] as const
-          ).map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => {
-                setStatusFilter(status);
-                setCurrentPage(1);
-              }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
-                statusFilter === status
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-            >
-              {status}
-            </button>
-          ))}
+          {(["all", "pending", "inprogress", "done", "canceled"] as const).map(
+            (status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(status);
+                  setCurrentPage(1);
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
+                  statusFilter === status
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {status}
+              </button>
+            ),
+          )}
         </div>
       </div>
 
@@ -279,90 +301,128 @@ export default function AllBloodDonationRequestPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {item.status === "inprogress" && (
-                          <span className="inline-flex items-center gap-1.5">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2 text-xs text-emerald-700"
-                              onClick={() =>
-                                handleStatusUpdate(item._id, "done")
-                              }
-                            >
-                              <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                              Done
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2 text-xs text-rose-700"
-                              onClick={() =>
-                                handleStatusUpdate(item._id, "canceled")
-                              }
-                            >
-                              <XCircle className="mr-1 h-3.5 w-3.5" />
-                              Cancel
-                            </Button>
-                          </span>
-                        )}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
+                        <span className="inline-flex items-center gap-1.5">
+                          {item.status === "inprogress" && (
+                            <>
                               <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Actions for ${item.recipientName}`}
-                              />
-                            }
-                          >
-                            <MoreVertical className="h-4 w-4" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            {item.status !== "done" && (
-                              <DropdownMenuItem
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs text-emerald-700"
                                 onClick={() =>
                                   handleStatusUpdate(item._id, "done")
                                 }
-                                className="cursor-pointer text-emerald-700 focus:text-emerald-700"
                               >
-                                <CheckCircle2 className="mr-2 h-4 w-4" />
-                                Mark as Done
-                              </DropdownMenuItem>
-                            )}
-                            {item.status !== "canceled" && (
-                              <DropdownMenuItem
+                                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                                Done
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs text-rose-700"
                                 onClick={() =>
                                   handleStatusUpdate(item._id, "canceled")
                                 }
-                                className="cursor-pointer text-amber-700 focus:text-amber-700"
                               >
-                                <XCircle className="mr-2 h-4 w-4" />
-                                Cancel Request
-                              </DropdownMenuItem>
-                            )}
-                            {item.status !== "inprogress" && (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  handleStatusUpdate(item._id, "inprogress")
-                                }
-                                className="cursor-pointer"
-                              >
-                                <Clock className="mr-2 h-4 w-4" />
-                                Mark In Progress
-                              </DropdownMenuItem>
-                            )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => handleDelete(item._id)}
-                              className="cursor-pointer text-destructive focus:text-destructive"
+                                <XCircle className="mr-1 h-3.5 w-3.5" />
+                                Cancel
+                              </Button>
+                            </>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2"
+                            render={
+                              <Link
+                                href={`/donation-requests/${item._id}`}
+                                title="View request"
+                              />
+                            }
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span className="sr-only">View</span>
+                          </Button>
+                          {isAdmin && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2"
+                              render={
+                                <Link
+                                  href={`/dashboard/edit-donation-request/${item._id}`}
+                                  title="Edit request"
+                                />
+                              }
                             >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete Request
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span className="sr-only">Edit</span>
+                            </Button>
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Actions for ${item.recipientName}`}
+                                />
+                              }
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                              {item.status !== "done" && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleStatusUpdate(item._id, "done")
+                                  }
+                                  className="cursor-pointer text-emerald-700 focus:text-emerald-700"
+                                >
+                                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                                  Mark as Done
+                                </DropdownMenuItem>
+                              )}
+                              {item.status !== "canceled" && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleStatusUpdate(item._id, "canceled")
+                                  }
+                                  className="cursor-pointer text-amber-700 focus:text-amber-700"
+                                >
+                                  <XCircle className="mr-2 h-4 w-4" />
+                                  Cancel Request
+                                </DropdownMenuItem>
+                              )}
+                              {item.status !== "inprogress" && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleStatusUpdate(item._id, "inprogress")
+                                  }
+                                  className="cursor-pointer"
+                                >
+                                  <Clock className="mr-2 h-4 w-4" />
+                                  Mark In Progress
+                                </DropdownMenuItem>
+                              )}
+                              {isAdmin && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => handleDelete(item._id)}
+                                    className="cursor-pointer text-destructive focus:text-destructive"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete Request
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </span>
                       </td>
                     </tr>
                   );

@@ -225,26 +225,30 @@ export default function DonationRequestDetailsPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-        Loading donation request...
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          Loading donation request...
+        </div>
       </main>
     );
   }
 
   if (loadError || !request) {
     return (
-      <main className="mx-auto max-w-4xl space-y-4 rounded-2xl border border-rose-200 bg-white p-6">
-        <p className="text-sm text-rose-700">
-          {loadError || "This donation request could not be found."}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => router.push("/dashboard/my-donation-requests")}
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to my requests
-        </Button>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="space-y-4 rounded-2xl border border-rose-200 bg-white p-6">
+          <p className="text-sm text-rose-700">
+            {loadError || "This donation request could not be found."}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.push("/dashboard/my-donation-requests")}
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to my requests
+          </Button>
+        </div>
       </main>
     );
   }
@@ -255,7 +259,7 @@ export default function DonationRequestDetailsPage() {
   const status = request.status || "unknown";
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6">
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-primary">
@@ -282,7 +286,7 @@ export default function DonationRequestDetailsPage() {
           <h2 className="text-lg font-semibold text-slate-950">
             Patient and donation
           </h2>
-          <dl className="mt-4 grid gap-5 sm:grid-cols-2">
+          <dl className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <Detail label="Recipient" value={request.recipientName} />
             <Detail label="Blood group" value={request.bloodGroup} />
             <Detail label="Location" value={location} />

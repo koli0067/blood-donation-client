@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import locations from "@/data/bangladesh-locations.json";
+import { authClient } from "@/lib/auth-client";
 
 type DonationRequest = {
   recipientName?: string;
@@ -42,6 +43,7 @@ const EMPTY_FORM: RequestForm = {
 export default function EditDonationRequestPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const [form, setForm] = useState<RequestForm>(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,6 +56,10 @@ export default function EditDonationRequestPage() {
     () => selectedDistrict?.upazilas ?? [],
     [selectedDistrict],
   );
+  const backHref =
+    session?.user.role === "admin"
+      ? "/dashboard/all-blood-donation-request"
+      : "/dashboard/my-donation-requests";
 
   useEffect(() => {
     let active = true;
@@ -123,6 +129,12 @@ export default function EditDonationRequestPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const sessionToken = session?.session.token;
+    if (!sessionToken) {
+      toast.error("Please log in to update this donation request.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -131,7 +143,10 @@ export default function EditDonationRequestPage() {
         {
           method: "PATCH",
           credentials: "include",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionToken}`,
+          },
           body: JSON.stringify(form),
         },
       );
@@ -147,7 +162,7 @@ export default function EditDonationRequestPage() {
       }
 
       toast.success("Donation request updated successfully.");
-      router.push("/dashboard/my-donation-requests");
+      router.push(backHref);
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -174,10 +189,10 @@ export default function EditDonationRequestPage() {
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.push("/dashboard/my-donation-requests")}
+          onClick={() => router.push(backHref)}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to my requests
+          Back to requests
         </Button>
       </div>
     );
@@ -202,10 +217,10 @@ export default function EditDonationRequestPage() {
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.push("/dashboard/my-donation-requests")}
+          onClick={() => router.push(backHref)}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to my requests
+          Back to requests
         </Button>
       </div>
 
@@ -383,7 +398,7 @@ export default function EditDonationRequestPage() {
         </label>
 
         <div className="flex justify-end">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || sessionPending}>
             <Save className="mr-2 h-4 w-4" />
             {saving ? "Saving..." : "Save Changes"}
           </Button>

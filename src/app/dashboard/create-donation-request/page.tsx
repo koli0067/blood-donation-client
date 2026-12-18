@@ -9,10 +9,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
+const BLOOD_GROUPS = [
+  "A+",
+  "A-",
+  "B+",
+  "B-",
+  "AB+",
+  "AB-",
+  "O+",
+  "O-",
+] as const;
 
 const DISTRICT_UPAZILAS: Record<string, string[]> = {
   Dhaka: ["Dhamrai", "Dohar", "Keraniganj", "Nawabganj", "Savar"],
@@ -92,18 +100,20 @@ export default function CreateDonationRequestPage() {
     }
 
     if (userStatus === "blocked") {
-      toast.error(
-        "Blocked users are not able to create a donation request.",
-      );
+      toast.error("Blocked users are not able to create a donation request.");
       return;
     }
 
     setSubmitting(true);
     try {
+      const sessionToken = session.session.token;
       const res = await fetch(`${API_BASE}/api/admin/donations`, {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionToken}`,
+        },
         body: JSON.stringify({
           requesterName,
           requesterEmail,
@@ -157,7 +167,8 @@ export default function CreateDonationRequestPage() {
 
       {userStatus === "blocked" && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-          Your account is blocked. Only active users can create a donation request.
+          Your account is blocked. Only active users can create a donation
+          request.
         </div>
       )}
 

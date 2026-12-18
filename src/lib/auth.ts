@@ -1,6 +1,7 @@
 import { setServers } from "node:dns";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
+import { bearer } from "better-auth/plugins";
 import { MongoClient } from "mongodb";
 
 const mongoUrl = process.env.MONGODB_URL;
@@ -45,6 +46,7 @@ export const auth = betterAuth({
   baseURL: authUrl,
   secret: authSecret,
   database: mongodbAdapter(database, { client }),
+  plugins: [bearer()],
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,

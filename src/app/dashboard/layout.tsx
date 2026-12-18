@@ -50,7 +50,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
     
     {
-      label: "Create Donation Request",
+      label: "Create Request",
       href: "/dashboard/create-donation-request",
       icon: PlusCircle,
     },
@@ -66,12 +66,12 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
     
     {
-      label: "Create Donation Request",
+      label: "Create Request",
       href: "/dashboard/create-donation-request",
       icon: PlusCircle,
     },
     {
-      label: "All Blood Donation Request",
+      label: "All Request",
       href: "/dashboard/all-blood-donation-request",
       icon: ListChecks,
     },
@@ -81,9 +81,14 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   admin: [
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
     {
-      label: "All Blood Donation Request",
+      label: "All Request",
       href: "/dashboard/all-blood-donation-request",
       icon: ListChecks,
+    },
+    {
+      label: "Create Request",
+      href: "/dashboard/create-donation-request",
+      icon: PlusCircle,
     },
     { label: "All Users", href: "/dashboard/all-users", icon: Users },
     { label: "Profile", href: "/dashboard/profile", icon: User },

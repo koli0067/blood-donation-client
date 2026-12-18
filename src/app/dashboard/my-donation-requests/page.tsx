@@ -32,8 +32,7 @@ type DonationItem = {
   } | null;
 };
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 // তোমার ব্যাকএন্ডে donations.routes যে প্রিফিক্সে মাউন্ট করা, সেটা ঠিক রাখো (যেমন /api/admin/donations বা /api/donations)
 const DONATIONS_API = `${API_BASE}/api/admin/donations`;
@@ -121,13 +120,24 @@ export default function MyDonationRequestsPage() {
     nextStatus: "done" | "canceled",
   ) => {
     try {
+      const sessionToken = session?.session.token;
+      if (!sessionToken) {
+        throw new Error("Please log in to update this donation request.");
+      }
+
       const res = await fetch(`${DONATIONS_API}/${id}/status`, {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionToken}`,
+        },
         body: JSON.stringify({ status: nextStatus }),
       });
-      const json = (await res.json()) as { success?: boolean; message?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+      };
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to update status");
       }
@@ -143,11 +153,20 @@ export default function MyDonationRequestsPage() {
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     try {
+      const sessionToken = session?.session.token;
+      if (!sessionToken) {
+        throw new Error("Please log in to delete this donation request.");
+      }
+
       const res = await fetch(`${DONATIONS_API}/${deleteTarget._id}`, {
         method: "DELETE",
         credentials: "include",
+        headers: { Authorization: `Bearer ${sessionToken}` },
       });
-      const json = (await res.json()) as { success?: boolean; message?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+      };
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to delete request");
       }
@@ -387,9 +406,7 @@ export default function MyDonationRequestsPage() {
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
-            <h2 className="text-lg font-bold text-slate-950">
-              Confirm Delete
-            </h2>
+            <h2 className="text-lg font-bold text-slate-950">Confirm Delete</h2>
             <p className="mt-2 text-sm text-slate-600">
               Are you sure you want to delete the donation request for{" "}
               <span className="font-semibold text-slate-900">
