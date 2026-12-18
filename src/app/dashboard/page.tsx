@@ -16,15 +16,10 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
 
 type UserRole = "admin" | "volunteer" | "donor";
 type DonationStatus = "pending" | "inprogress" | "done" | "canceled";
-
-type SessionUser = {
-  name?: string;
-  email?: string;
-  role?: UserRole;
-};
 
 type OverviewStats = {
   totalUsers: number;
@@ -59,10 +54,14 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 };
 
 export default function DashboardOverviewPage() {
-  const [userName, setUserName] = useState("User");
-  const [userEmail, setUserEmail] = useState("");
-  const [userRole, setUserRole] = useState<UserRole>("donor");
-  const [authReady, setAuthReady] = useState(false);
+  const { data: session, isPending: authPending } = authClient.useSession();
+  const userName = session?.user.name?.trim() || "User";
+  const userEmail = session?.user.email?.trim().toLowerCase() ?? "";
+  const role = session?.user.role;
+  const userRole: UserRole =
+    role === "admin" || role === "volunteer" || role === "donor"
+      ? role
+      : "donor";
 
   // Admin & Volunteer state
   const [stats, setStats] = useState<OverviewStats>({
@@ -77,45 +76,10 @@ export default function DashboardOverviewPage() {
   const [requestsLoading, setRequestsLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<DonationItem | null>(null);
 
-  useEffect(() => {
-    const applyUser = (u: SessionUser | null | undefined) => {
-      if (!u) return;
-      if (u.name) setUserName(u.name.trim());
-      if (u.email) setUserEmail(u.email.trim().toLowerCase());
-      if (u.role === "admin" || u.role === "volunteer" || u.role === "donor") {
-        setUserRole(u.role);
-      }
-    };
-
-    const raw =
-      typeof window !== "undefined" ? localStorage.getItem("user") : null;
-    if (raw) {
-      try {
-        applyUser(JSON.parse(raw) as SessionUser);
-        setAuthReady(true);
-        return;
-      } catch {
-        // ignore invalid json
-      }
-    }
-
-    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { user?: SessionUser; data?: SessionUser } | null) => {
-        applyUser(data?.user ?? data?.data);
-      })
-      .catch(() => {
-        // ignore if endpoint isn't present
-      })
-      .finally(() => {
-        setAuthReady(true);
-      });
-  }, []);
-
   const isAdminOrVolunteer = userRole === "admin" || userRole === "volunteer";
 
   const fetchStats = useCallback(async () => {
-    if (!authReady || !isAdminOrVolunteer) return;
+    if (authPending || !isAdminOrVolunteer) return;
     setStatsLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/admin/stats`, {
@@ -141,10 +105,10 @@ export default function DashboardOverviewPage() {
     } finally {
       setStatsLoading(false);
     }
-  }, [authReady, isAdminOrVolunteer]);
+  }, [authPending, isAdminOrVolunteer]);
 
   const fetchRecentRequests = useCallback(async () => {
-    if (!authReady || isAdminOrVolunteer) return;
+    if (authPending || isAdminOrVolunteer) return;
     if (!userEmail) {
       setRecentRequests([]);
       setRequestsLoading(false);
@@ -177,7 +141,7 @@ export default function DashboardOverviewPage() {
     } finally {
       setRequestsLoading(false);
     }
-  }, [authReady, isAdminOrVolunteer, userEmail]);
+  }, [authPending, isAdminOrVolunteer, userEmail]);
 
   useEffect(() => {
     if (isAdminOrVolunteer) {
@@ -232,7 +196,7 @@ export default function DashboardOverviewPage() {
     }
   };
 
-  if (!authReady) {
+  if (authPending || !session) {
     return (
       <div className="mx-auto max-w-6xl rounded-2xl border border-slate-200/90 bg-white p-8 text-center text-sm text-slate-500">
         Loading dashboard...
@@ -251,7 +215,6 @@ export default function DashboardOverviewPage() {
         subtitle: "Registered platform members",
         icon: Users,
         badgeClass: "bg-rose-50 text-primary",
-        href: userRole === "admin" ? "/dashboard/all-users" : "/dashboard",
       },
       {
         title: "Blood Donation Requests",
@@ -259,7 +222,6 @@ export default function DashboardOverviewPage() {
         subtitle: "Total blood requests created",
         icon: Droplets,
         badgeClass: "bg-red-50 text-red-600",
-        href: "/dashboard/all-blood-donation-request",
       },
       {
         title: "Total Funding",
@@ -267,7 +229,6 @@ export default function DashboardOverviewPage() {
         subtitle: "Collected fund contributions",
         icon: HeartHandshake,
         badgeClass: "bg-emerald-50 text-emerald-700",
-        href: "/dashboard",
       },
     ];
 
@@ -289,15 +250,6 @@ export default function DashboardOverviewPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {userRole === "admin" && (
-              <Button
-                variant="outline"
-                size="sm"
-                render={<Link href="/dashboard/all-users" />}
-              >
-                All Users
-              </Button>
-            )}
             <Button
               size="sm"
               render={<Link href="/dashboard/all-blood-donation-request" />}
@@ -311,10 +263,9 @@ export default function DashboardOverviewPage() {
           {cards.map((card) => {
             const Icon = card.icon;
             return (
-              <Link
+              <div
                 key={card.title}
-                href={card.href}
-                className="group rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs transition hover:border-slate-300 hover:shadow-sm"
+                className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
               >
                 <div className="flex items-start justify-between">
                   <div>
@@ -334,7 +285,7 @@ export default function DashboardOverviewPage() {
                     <Icon className="h-5 w-5" />
                   </span>
                 </div>
-              </Link>
+              </div>
             );
           })}
         </div>
