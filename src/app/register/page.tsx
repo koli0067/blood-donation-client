@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight, Droplet, ImagePlus, LoaderCircle } from "lucide-react";
+import { ArrowRight, Droplet, ImagePlus, LoaderCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { authClient } from "@/lib/auth-client";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const DEFAULT_AVATAR_URL = "https://placehold.co/200x200/png?text=Donor";
+const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5 MB
 
 type AvatarUploadResponse = {
   url?: string;
@@ -24,9 +25,38 @@ export default function RegisterPage() {
   const [district, setDistrict] = useState("");
   const [upazila, setUpazila] = useState("");
   const [avatar, setAvatar] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const selectedDistrict = locations.find((item) => item.name === district);
+
+  useEffect(() => {
+    if (!avatar) {
+      setAvatarPreview(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(avatar);
+    setAvatarPreview(objectUrl);
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [avatar]);
+
+  const handleAvatarChange = (file: File | null) => {
+    if (!file) {
+      setAvatar(null);
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_SIZE) {
+      toast.error("Image size must be 5 MB or less.");
+      return;
+    }
+
+    setAvatar(file);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,33 +76,28 @@ export default function RegisterPage() {
       let avatarUrl = DEFAULT_AVATAR_URL;
 
       if (avatar) {
-        try {
-          const uploadData = new FormData();
-          uploadData.set("image", avatar);
-          const uploadResponse = await fetch("/api/upload/avatar", {
-            method: "POST",
-            body: uploadData,
-          });
-          const uploadResult =
-            (await uploadResponse.json()) as AvatarUploadResponse;
+        const uploadData = new FormData();
+        uploadData.set("image", avatar);
 
-          if (uploadResponse.ok && uploadResult.url) {
-            avatarUrl = uploadResult.url;
-          } else {
-            toast.warning(
-              "ImgBB is currently unavailable. Using a default avatar for now.",
-            );
-          }
-        } catch {
-          toast.warning(
-            "ImgBB is currently unavailable. Using a default avatar for now.",
+        const uploadResponse = await fetch("/api/upload/avatar", {
+          method: "POST",
+          body: uploadData,
+        });
+        const uploadResult =
+          (await uploadResponse.json()) as AvatarUploadResponse;
+
+        if (!uploadResponse.ok || !uploadResult.url) {
+          throw new Error(
+            uploadResult.error || "Failed to upload avatar image to ImgBB.",
           );
         }
+
+        avatarUrl = uploadResult.url;
       }
 
       const { error } = await authClient.signUp.email({
-        name: String(formData.get("name") ?? ""),
-        email: String(formData.get("email") ?? ""),
+        name: String(formData.get("name") ?? "").trim(),
+        email: String(formData.get("email") ?? "").trim().toLowerCase(),
         password,
         image: avatarUrl,
         bloodGroup: String(formData.get("bloodGroup") ?? ""),
@@ -227,9 +252,9 @@ export default function RegisterPage() {
                   ? "Select upazila"
                   : "Choose a district first"}
               </option>
-              {selectedDistrict?.upazilas.map((upazila) => (
-                <option key={upazila} value={upazila}>
-                  {upazila}
+              {selectedDistrict?.upazilas.map((upazilaItem) => (
+                <option key={upazilaItem} value={upazilaItem}>
+                  {upazilaItem}
                 </option>
               ))}
             </select>
@@ -242,28 +267,49 @@ export default function RegisterPage() {
             >
               Avatar image (optional)
             </label>
-            <label
-              htmlFor="register-avatar"
-              className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-600 transition-colors hover:border-primary hover:bg-rose-50/50"
-            >
-              <ImagePlus className="h-5 w-5 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1 truncate">
-                {avatar?.name || "Choose JPG, PNG, or WebP (up to 5 MB)"}
-              </span>
-              <input
-                id="register-avatar"
-                name="avatar"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(event) =>
-                  setAvatar(event.currentTarget.files?.[0] ?? null)
-                }
-                className="sr-only"
-              />
-            </label>
+            <div className="flex items-center gap-3">
+              {avatarPreview && (
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-rose-200">
+                  <img
+                    src={avatarPreview}
+                    alt="Avatar preview"
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAvatarChange(null)}
+                    aria-label="Remove selected image"
+                    className="absolute right-0 top-0 rounded-full bg-slate-900/75 p-0.5 text-white hover:bg-slate-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <label
+                htmlFor="register-avatar"
+                className="flex min-h-14 flex-1 cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-600 transition-colors hover:border-primary hover:bg-rose-50/50"
+              >
+                <ImagePlus className="h-5 w-5 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate">
+                  {avatar?.name || "Choose JPG, PNG, or WebP (up to 5 MB)"}
+                </span>
+                <input
+                  id="register-avatar"
+                  name="avatar"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0] ?? null;
+                    handleAvatarChange(file);
+                    event.currentTarget.value = "";
+                  }}
+                  className="sr-only"
+                />
+              </label>
+            </div>
             <p className="mt-1.5 text-xs text-slate-500">
-              Your image is uploaded securely to ImgBB. If ImgBB is unavailable,
-              a default avatar will be used.
+              Your image is uploaded securely to ImgBB.
             </p>
           </div>
 

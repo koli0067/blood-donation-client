@@ -266,7 +266,9 @@ export default function AllBloodDonationRequestPage() {
                           .filter(Boolean)
                           .join(" · ") || "—"}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{donorText}</td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {item.status === "inprogress" ? donorText : "—"}
+                      </td>
                       <td className="px-4 py-3">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
@@ -277,6 +279,34 @@ export default function AllBloodDonationRequestPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
+                        {item.status === "inprogress" && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs text-emerald-700"
+                              onClick={() =>
+                                handleStatusUpdate(item._id, "done")
+                              }
+                            >
+                              <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                              Done
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs text-rose-700"
+                              onClick={() =>
+                                handleStatusUpdate(item._id, "canceled")
+                              }
+                            >
+                              <XCircle className="mr-1 h-3.5 w-3.5" />
+                              Cancel
+                            </Button>
+                          </span>
+                        )}
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             render={
