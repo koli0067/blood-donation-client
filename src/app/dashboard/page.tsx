@@ -19,6 +19,11 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import {
+  type FundingResponse,
+  formatFundingCurrency,
+  getFundingSummary,
+} from "@/lib/funding-summary";
 
 type UserRole = "admin" | "volunteer" | "donor";
 type DonationStatus = "pending" | "inprogress" | "done" | "canceled";
@@ -26,7 +31,6 @@ type DonationStatus = "pending" | "inprogress" | "done" | "canceled";
 type OverviewStats = {
   totalUsers: number;
   totalRequests: number;
-  totalFunds: number;
 };
 
 type DonationItem = {
@@ -44,8 +48,7 @@ type DonationItem = {
   } | null;
 };
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const DONATIONS_API = `${API_BASE}/api/admin/donations`;
 
 const STATUS_BADGE: Record<DonationStatus, string> = {
@@ -69,9 +72,12 @@ export default function DashboardOverviewPage() {
   const [stats, setStats] = useState<OverviewStats>({
     totalUsers: 0,
     totalRequests: 0,
-    totalFunds: 0,
   });
   const [statsLoading, setStatsLoading] = useState(true);
+  const [fundingTotal, setFundingTotal] = useState(0);
+  const [fundingCurrency, setFundingCurrency] = useState("USD");
+  const [fundingLoading, setFundingLoading] = useState(true);
+  const [fundingError, setFundingError] = useState(false);
   const [adminRecentDonations, setAdminRecentDonations] = useState<
     DonationItem[]
   >([]);
@@ -93,7 +99,7 @@ export default function DashboardOverviewPage() {
       });
       const json = (await res.json()) as {
         success?: boolean;
-        data?: OverviewStats;
+        data?: OverviewStats & { totalFunds?: number };
         message?: string;
       };
       if (!res.ok || !json.success || !json.data) {
@@ -102,7 +108,6 @@ export default function DashboardOverviewPage() {
       setStats({
         totalUsers: json.data.totalUsers ?? 0,
         totalRequests: json.data.totalRequests ?? 0,
-        totalFunds: json.data.totalFunds ?? 0,
       });
     } catch (error) {
       toast.error(
@@ -112,6 +117,32 @@ export default function DashboardOverviewPage() {
       setStatsLoading(false);
     }
   }, [authPending, isAdminOrVolunteer]);
+
+  const fetchFundingTotal = useCallback(async () => {
+    setFundingLoading(true);
+    setFundingError(false);
+    try {
+      const res = await fetch(`${API_BASE}/api/funding`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const json = (await res.json()) as FundingResponse;
+      if (!res.ok || json.success === false) {
+        throw new Error(json.message || "Failed to load total funding");
+      }
+
+      const summary = getFundingSummary(json);
+      setFundingTotal(summary.totalAmount);
+      setFundingCurrency(summary.currency);
+    } catch (error) {
+      setFundingError(true);
+      toast.error(
+        error instanceof Error ? error.message : "Could not load total funding",
+      );
+    } finally {
+      setFundingLoading(false);
+    }
+  }, []);
 
   const fetchAdminRecentDonations = useCallback(async () => {
     if (authPending || !isAdminOrVolunteer) return;
@@ -174,6 +205,12 @@ export default function DashboardOverviewPage() {
   }, [authPending, isAdminOrVolunteer, userEmail]);
 
   useEffect(() => {
+    if (!authPending && session) {
+      fetchFundingTotal();
+    }
+  }, [authPending, fetchFundingTotal, session]);
+
+  useEffect(() => {
     if (isAdminOrVolunteer) {
       fetchStats();
       fetchAdminRecentDonations();
@@ -198,7 +235,10 @@ export default function DashboardOverviewPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       });
-      const json = (await res.json()) as { success?: boolean; message?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+      };
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to update status");
       }
@@ -218,7 +258,10 @@ export default function DashboardOverviewPage() {
         method: "DELETE",
         credentials: "include",
       });
-      const json = (await res.json()) as { success?: boolean; message?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+      };
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to delete request");
       }
@@ -246,7 +289,7 @@ export default function DashboardOverviewPage() {
   if (isAdminOrVolunteer) {
     const cards = [
       {
-        title: "Total Users",
+        title: "Total Donor",
         value: statsLoading ? "..." : stats.totalUsers.toLocaleString(),
         subtitle: "Registered platform members",
         icon: Users,
@@ -261,7 +304,11 @@ export default function DashboardOverviewPage() {
       },
       {
         title: "Total Funding",
-        value: statsLoading ? "..." : `$${stats.totalFunds.toLocaleString()}`,
+        value: fundingLoading
+          ? "..."
+          : fundingError
+            ? "—"
+            : formatFundingCurrency(fundingTotal, fundingCurrency),
         subtitle: "Collected fund contributions",
         icon: HeartHandshake,
         badgeClass: "bg-emerald-50 text-emerald-700",
@@ -506,6 +553,31 @@ export default function DashboardOverviewPage() {
         </Button>
       </div>
 
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-600">
+                Total Funding
+              </p>
+              <p className="mt-2 text-3xl font-bold text-slate-950">
+                {fundingLoading
+                  ? "..."
+                  : fundingError
+                    ? "—"
+                    : formatFundingCurrency(fundingTotal, fundingCurrency)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Collected fund contributions
+              </p>
+            </div>
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <HeartHandshake className="h-5 w-5" />
+            </span>
+          </div>
+        </div>
+      </div>
+
       {showRequestsSection && (
         <div className="space-y-4">
           <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
@@ -669,9 +741,7 @@ export default function DashboardOverviewPage() {
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-lg">
-            <h2 className="text-lg font-bold text-slate-950">
-              Confirm Delete
-            </h2>
+            <h2 className="text-lg font-bold text-slate-950">Confirm Delete</h2>
             <p className="mt-2 text-sm text-slate-600">
               Are you sure you want to delete the donation request for{" "}
               <span className="font-semibold text-slate-900">

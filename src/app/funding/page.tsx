@@ -7,34 +7,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-
-type Contribution = {
-  _id?: string;
-  donorName?: string;
-  donorEmail?: string;
-  amount: number | string;
-  currency?: string;
-  createdAt?: string;
-  date?: string;
-};
-
-type FundingData = {
-  contributions?: Contribution[];
-  fundings?: Contribution[];
-  totalAmount?: number;
-  totalCount?: number;
-  currency?: string;
-  pagination?: { total?: number };
-};
-
-type FundingResponse = {
-  success?: boolean;
-  data?: Contribution[] | FundingData;
-  totalAmount?: number;
-  totalCount?: number;
-  currency?: string;
-  message?: string;
-};
+import {
+  type Contribution,
+  type FundingResponse,
+  formatFundingCurrency,
+  getFundingSummary,
+} from "@/lib/funding-summary";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -55,18 +33,6 @@ async function readJson<T>(response: Response): Promise<T> {
     return (await response.json()) as T;
   } catch {
     throw new Error("The funding service returned invalid JSON.");
-  }
-}
-
-function formatCurrency(amount: number, currency: string) {
-  const normalizedCurrency = currency.toUpperCase();
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: normalizedCurrency,
-    }).format(amount);
-  } catch {
-    return `${amount.toLocaleString("en-US")} ${normalizedCurrency}`;
   }
 }
 
@@ -111,6 +77,7 @@ export default function FundingPage() {
       try {
         const response = await fetch(`${API_BASE}/api/funding`, {
           credentials: "include",
+          cache: "no-store",
         });
         const json = await readJson<FundingResponse>(response);
 
@@ -118,41 +85,13 @@ export default function FundingPage() {
           throw new Error(json.message || "Could not load community funding.");
         }
 
-        const data = json.data;
-        const records = Array.isArray(data)
-          ? data
-          : (data?.contributions ?? data?.fundings);
-        if (!records) {
-          throw new Error(
-            "The funding response did not include contributions.",
-          );
-        }
-
-        const sum = records.reduce(
-          (total, contribution) => total + Number(contribution.amount || 0),
-          0,
-        );
-        const total =
-          !data || Array.isArray(data) ? undefined : data.totalAmount;
-        const count =
-          !data || Array.isArray(data)
-            ? undefined
-            : (data.totalCount ?? data.pagination?.total);
-        const selectedCurrency =
-          (!data || Array.isArray(data) ? undefined : data.currency) ||
-          records.find((item) => item.currency)?.currency ||
-          json.currency ||
-          "USD";
+        const summary = getFundingSummary(json);
 
         if (active) {
-          setContributions(records);
-          setTotalAmount(
-            Number.isFinite(Number(json.totalAmount ?? total))
-              ? Number(json.totalAmount ?? total)
-              : sum,
-          );
-          setTotalCount(json.totalCount ?? count ?? records.length);
-          setCurrency(selectedCurrency);
+          setContributions(summary.contributions);
+          setTotalAmount(summary.totalAmount);
+          setTotalCount(summary.totalCount);
+          setCurrency(summary.currency);
         }
       } catch (error) {
         if (active) {
@@ -272,7 +211,7 @@ export default function FundingPage() {
             Total community contributions
           </p>
           <p className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
-            {loading ? "—" : formatCurrency(totalAmount, currency)}
+            {loading ? "—" : formatFundingCurrency(totalAmount, currency)}
           </p>
         </div>
         <div className="flex items-center gap-2 text-sm font-medium text-rose-100">
@@ -351,7 +290,7 @@ export default function FundingPage() {
                           </div>
                         </td>
                         <td className="px-5 py-4 font-semibold text-slate-900 sm:px-6">
-                          {formatCurrency(
+                          {formatFundingCurrency(
                             Number(contribution.amount) || 0,
                             contribution.currency || currency,
                           )}
