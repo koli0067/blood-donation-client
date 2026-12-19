@@ -72,9 +72,13 @@ export default function Navbar() {
   const navLinks = user
     ? [
         { name: "Donation Requests", href: "/donation-requests" },
+        { name: "Search Donors", href: "/search" },
         { name: "Funding", href: "/funding" },
       ]
-    : [{ name: "Donation Requests", href: "/donation-requests" }];
+    : [
+        { name: "Donation Requests", href: "/donation-requests" },
+        { name: "Search Donors", href: "/search" },
+      ];
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-slate-200/90 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">

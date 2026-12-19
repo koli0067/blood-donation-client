@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import locations from "@/data/bangladesh-locations.json";
 import { authClient } from "@/lib/auth-client";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -21,52 +22,6 @@ const BLOOD_GROUPS = [
   "O+",
   "O-",
 ] as const;
-
-const DISTRICT_UPAZILAS: Record<string, string[]> = {
-  Dhaka: ["Dhamrai", "Dohar", "Keraniganj", "Nawabganj", "Savar"],
-  Chattogram: [
-    "Anwara",
-    "Banshkhali",
-    "Boalkhali",
-    "Mirsharai",
-    "Rangunia",
-    "Sitakunda",
-  ],
-  Sylhet: [
-    "Beanibazar",
-    "Bishwanath",
-    "Companiganj",
-    "Golapganj",
-    "Gowainghat",
-    "Jaintiapur",
-  ],
-  Rajshahi: ["Bagha", "Bagmara", "Charghat", "Godagari", "Paba", "Puthia"],
-  Khulna: ["Batiaghata", "Dacope", "Dumuria", "Koyra", "Paikgachha", "Rupsa"],
-  Rangpur: [
-    "Badarganj",
-    "Gangachara",
-    "Kaunia",
-    "Mithapukur",
-    "Pirgachha",
-    "Pirganj",
-  ],
-  Gaibandha: [
-    "Fulchhari",
-    "Gaibandha Sadar",
-    "Gobindaganj",
-    "Palashbari",
-    "Sadullapur",
-    "Sundarganj",
-  ],
-  Barishal: [
-    "Agailjhara",
-    "Babuganj",
-    "Bakerganj",
-    "Banaripara",
-    "Gaurnadi",
-    "Muladi",
-  ],
-};
 
 export default function CreateDonationRequestPage() {
   const router = useRouter();
@@ -88,7 +43,10 @@ export default function CreateDonationRequestPage() {
 
   const upazilaOptions = useMemo(() => {
     if (!recipientDistrict) return [];
-    return DISTRICT_UPAZILAS[recipientDistrict] ?? [];
+    return (
+      locations.find((location) => location.name === recipientDistrict)
+        ?.upazilas ?? []
+    );
   }, [recipientDistrict]);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -269,9 +227,9 @@ export default function CreateDonationRequestPage() {
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
               <option value="">Select District</option>
-              {Object.keys(DISTRICT_UPAZILAS).map((district) => (
-                <option key={district} value={district}>
-                  {district}
+              {locations.map((location) => (
+                <option key={location.id} value={location.name}>
+                  {location.name}
                 </option>
               ))}
             </select>

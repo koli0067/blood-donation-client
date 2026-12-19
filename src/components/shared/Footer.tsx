@@ -66,7 +66,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href="/donation-requests"
+                  href="/search"
                   className="hover:text-primary transition-colors"
                 >
                   Search Donors
