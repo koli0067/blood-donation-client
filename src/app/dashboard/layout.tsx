@@ -13,6 +13,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -106,6 +107,7 @@ function normalizeRole(rawRole: unknown): Role {
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -261,7 +263,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               Loading dashboard...
             </div>
           ) : (
-            children
+            <motion.div
+              key={pathname}
+              initial={reduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: reduceMotion ? 0 : 0.3 }}
+            >
+              {children}
+            </motion.div>
           )}
         </main>
       </div>

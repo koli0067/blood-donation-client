@@ -14,6 +14,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -66,6 +67,7 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 };
 
 export default function DashboardOverviewPage() {
+  const reduceMotion = useReducedMotion();
   const { data: session, isPending: authPending } = authClient.useSession();
   const userName = session?.user.name?.trim() || "User";
   const userEmail = session?.user.email?.trim().toLowerCase() ?? "";
@@ -340,7 +342,13 @@ export default function DashboardOverviewPage() {
 
     return (
       <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: reduceMotion ? 0 : 0.28 }}
+          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
+        >
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-primary">
               <LayoutDashboard className="h-5 w-5" />
@@ -363,14 +371,21 @@ export default function DashboardOverviewPage() {
               All Donation Requests
             </Button>
           </div>
-        </div>
+        </motion.div>
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map((card) => {
+          {cards.map((card, index) => {
             const Icon = card.icon;
             return (
-              <div
+              <motion.div
                 key={card.title}
+                initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{
+                  duration: reduceMotion ? 0 : 0.28,
+                  delay: reduceMotion ? 0 : index * 0.06,
+                }}
                 className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
               >
                 <div className="flex items-start justify-between">
@@ -391,13 +406,19 @@ export default function DashboardOverviewPage() {
                     <Icon className="h-5 w-5" />
                   </span>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
 
         {/* Recent Requests + Quick Actions */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: reduceMotion ? 0 : 0.28 }}
+          className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs"
+        >
           <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
@@ -569,7 +590,7 @@ export default function DashboardOverviewPage() {
               </table>
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -581,7 +602,13 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: "some" }}
+        transition={{ duration: reduceMotion ? 0 : 0.28 }}
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
+      >
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-primary">
             <LayoutDashboard className="h-5 w-5" />
@@ -603,10 +630,16 @@ export default function DashboardOverviewPage() {
           <Droplets className="mr-1.5 h-4 w-4" />
           Create Donation Request
         </Button>
-      </div>
+      </motion.div>
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: reduceMotion ? 0 : 0.28 }}
+          className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
+        >
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm font-medium text-slate-600">
@@ -627,11 +660,17 @@ export default function DashboardOverviewPage() {
               <HeartHandshake className="h-5 w-5" />
             </span>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {showRequestsSection && (
-        <div className="space-y-4">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: reduceMotion ? 0 : 0.28 }}
+          className="space-y-4"
+        >
           <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
             <div className="border-b border-slate-100 px-6 py-4">
               <h2 className="text-lg font-semibold text-slate-900">
@@ -787,7 +826,7 @@ export default function DashboardOverviewPage() {
               View My All Request
             </Button>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {deleteTarget && (
