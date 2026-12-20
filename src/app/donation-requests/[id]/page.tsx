@@ -258,6 +258,17 @@ export default function DonationRequestDetailsPage() {
     .join(", ");
   const status = request.status || "unknown";
 
+  const role = user?.role?.toLowerCase();
+const isStaff = role === "admin" || role === "volunteer";
+
+const backPath = isStaff
+  ? "/dashboard/all-donation-requests"
+  : "/dashboard/my-donation-requests";
+
+const backLabel = isStaff
+  ? "Back to all requests"
+  : "Back to my requests";
+
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
@@ -373,7 +384,7 @@ export default function DonationRequestDetailsPage() {
         </section>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      {/* <div className="flex flex-wrap gap-3">
         <Button
           type="button"
           variant="outline"
@@ -382,7 +393,18 @@ export default function DonationRequestDetailsPage() {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to my requests
         </Button>
-      </div>
+      </div> */}
+      <div className="flex flex-wrap gap-3">
+  <Button
+    type="button"
+    variant="outline"
+    disabled={!user} // রোল লোড হওয়ার আগে ভুল রুটে যাওয়া ঠেকাতে চাইলে
+    onClick={() => router.push(backPath)}
+  >
+    <ArrowLeft className="mr-2 h-4 w-4" />
+    {backLabel}
+  </Button>
+</div>;
 
       {confirmOpen && user && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">

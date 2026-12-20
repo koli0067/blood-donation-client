@@ -58,6 +58,7 @@ export default function AllBloodDonationRequestPage() {
   const { data: session } = authClient.useSession();
   const isAdmin = session?.user.role === "admin";
   const isVolunteer = session?.user.role === "volunteer";
+  const userEmail = session?.user.email?.trim().toLowerCase() ?? "";
   const [requests, setRequests] = useState<DonationRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | DonationStatus>(
@@ -267,6 +268,11 @@ export default function AllBloodDonationRequestPage() {
 
                   const donorText =
                     item.donorInfo?.name || item.donorInfo?.email || "—";
+                  const isVolunteerOwner =
+                    isVolunteer &&
+                    Boolean(userEmail) &&
+                    item.requesterEmail?.trim().toLowerCase() === userEmail;
+                  const canManageRequest = isAdmin || isVolunteerOwner;
 
                   return (
                     <tr
@@ -346,7 +352,7 @@ export default function AllBloodDonationRequestPage() {
                             <Eye className="h-3.5 w-3.5" />
                             <span className="sr-only">View</span>
                           </Button>
-                          {isAdmin && (
+                          {canManageRequest && (
                             <Button
                               type="button"
                               size="sm"
@@ -438,7 +444,7 @@ export default function AllBloodDonationRequestPage() {
                                   )}
                                 </>
                               )}
-                              {isAdmin && (
+                              {canManageRequest && (
                                 <>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem

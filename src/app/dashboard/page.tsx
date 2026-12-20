@@ -355,7 +355,7 @@ export default function DashboardOverviewPage() {
             </span>
             <div>
               <h1 className="text-2xl font-bold text-slate-950">
-                Welcome back, {userName}
+                Welcome, {userName}
               </h1>
               <p className="text-sm text-slate-600">
                 Quick summary of users, blood donation requests, and funds.
@@ -615,7 +615,7 @@ export default function DashboardOverviewPage() {
           </span>
           <div>
             <h1 className="text-2xl font-bold text-slate-950">
-              Welcome back, {userName}
+              Welcome, {userName}
             </h1>
             <p className="text-sm text-slate-600">
               Manage your blood donation requests and track donor responses.
@@ -631,37 +631,6 @@ export default function DashboardOverviewPage() {
           Create Donation Request
         </Button>
       </motion.div>
-
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: "some" }}
-          transition={{ duration: reduceMotion ? 0 : 0.28 }}
-          className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-600">
-                Total Funding
-              </p>
-              <p className="mt-2 text-3xl font-bold text-slate-950">
-                {fundingLoading
-                  ? "..."
-                  : fundingError
-                    ? "—"
-                    : formatFundingCurrency(fundingTotal, fundingCurrency)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Collected fund contributions
-              </p>
-            </div>
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <HeartHandshake className="h-5 w-5" />
-            </span>
-          </div>
-        </motion.div>
-      </div>
 
       {showRequestsSection && (
         <motion.div

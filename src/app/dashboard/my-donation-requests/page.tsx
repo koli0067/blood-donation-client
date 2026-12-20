@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Droplets,
   Eye,
+  MoreVertical,
   Pencil,
   Trash2,
   XCircle,
@@ -13,6 +14,12 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
 
 type DonationStatus = "pending" | "inprogress" | "done" | "canceled";
@@ -26,6 +33,7 @@ type DonationItem = {
   donationDate?: string;
   donationTime?: string;
   status: DonationStatus;
+  requesterEmail?: string;
   donorInfo?: {
     name?: string;
     email?: string;
@@ -48,6 +56,7 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 export default function MyDonationRequestsPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userEmail = session?.user.email?.trim().toLowerCase() ?? "";
+  const isVolunteer = session?.user.role === "volunteer";
   const [requests, setRequests] = useState<DonationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | DonationStatus>(
@@ -117,7 +126,7 @@ export default function MyDonationRequestsPage() {
 
   const handleStatusChange = async (
     id: string,
-    nextStatus: "done" | "canceled",
+    nextStatus: DonationStatus,
   ) => {
     try {
       const sessionToken = session?.session.token;
@@ -261,6 +270,10 @@ export default function MyDonationRequestsPage() {
                   ]
                     .filter(Boolean)
                     .join(", ");
+                  const isRequestOwner =
+                    Boolean(userEmail) &&
+                    item.requesterEmail?.trim().toLowerCase() === userEmail;
+                  const canManageRequest = !isVolunteer || isRequestOwner;
 
                   return (
                     <tr
@@ -299,7 +312,7 @@ export default function MyDonationRequestsPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          {item.status === "inprogress" && (
+                          {!isVolunteer && item.status === "inprogress" && (
                             <>
                               <Button
                                 type="button"
@@ -328,30 +341,74 @@ export default function MyDonationRequestsPage() {
                             </>
                           )}
 
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2"
-                            render={
-                              <Link
-                                href={`/dashboard/edit-donation-request/${item._id}`}
-                                title="Edit"
-                              />
-                            }
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
+                          {isVolunteer && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Update status for ${item.recipientName}`}
+                                  />
+                                }
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-44">
+                                {(
+                                  [
+                                    "pending",
+                                    "inprogress",
+                                    "done",
+                                    "canceled",
+                                  ] as const
+                                ).map((status) => (
+                                  <DropdownMenuItem
+                                    key={status}
+                                    disabled={status === item.status}
+                                    onClick={() =>
+                                      handleStatusChange(item._id, status)
+                                    }
+                                    className="cursor-pointer capitalize"
+                                  >
+                                    {status === "inprogress"
+                                      ? "In Progress"
+                                      : status}
+                                  </DropdownMenuItem>
+                                ))}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
 
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-destructive"
-                            onClick={() => setDeleteTarget(item)}
-                            title="Delete"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {canManageRequest && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2"
+                                render={
+                                  <Link
+                                    href={`/dashboard/edit-donation-request/${item._id}`}
+                                    title="Edit"
+                                  />
+                                }
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-destructive"
+                                onClick={() => setDeleteTarget(item)}
+                                title="Delete"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          )}
 
                           <Button
                             size="sm"

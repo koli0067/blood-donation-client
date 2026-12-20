@@ -97,11 +97,8 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   ],
 };
 
-function normalizeRole(rawRole: unknown): Role {
-  if (rawRole === "admin" || rawRole === "volunteer" || rawRole === "donor") {
-    return rawRole;
-  }
-  return "donor";
+function isRole(rawRole: unknown): rawRole is Role {
+  return rawRole === "admin" || rawRole === "volunteer" || rawRole === "donor";
 }
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
@@ -114,8 +111,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const { data: session, isPending } = authClient.useSession();
   const user = (session?.user ?? null) as SessionUser | null;
 
-  const role = normalizeRole(user?.role);
-  const navItems = ROLE_NAV_ITEMS[role];
+  const role = isRole(user?.role) ? user.role : null;
+  const navItems = role ? ROLE_NAV_ITEMS[role] : [];
 
   // login না থাকলে login পেজে পাঠাবে
   useEffect(() => {
@@ -157,32 +154,53 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               Blood<span className="text-primary">Link</span>
             </span>
           </Link>
-          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary ring-1 ring-rose-200/80">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {role}
-          </span>
+          {role ? (
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary ring-1 ring-rose-200/80">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {role}
+            </span>
+          ) : (
+            <span
+              role="status"
+              className="ml-auto h-5 w-16 animate-pulse rounded-full bg-slate-100"
+            >
+              <span className="sr-only">Loading role</span>
+            </span>
+          )}
         </div>
 
         <nav className="space-y-1 p-3">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-950"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+          {role ? (
+            navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })
+          ) : (
+            <div role="status" className="space-y-2 px-3 py-2">
+              <span className="sr-only">Loading dashboard navigation</span>
+              {[0, 1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-9 animate-pulse rounded-lg bg-slate-100"
+                />
+              ))}
+            </div>
+          )}
         </nav>
       </div>
 
@@ -231,9 +249,18 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2 font-semibold text-slate-900">
             <Droplet className="h-4 w-4 fill-current text-primary" />
             <span>Dashboard</span>
-            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium capitalize text-primary">
-              {role}
-            </span>
+            {role ? (
+              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium capitalize text-primary">
+                {role}
+              </span>
+            ) : (
+              <span
+                role="status"
+                className="h-5 w-14 animate-pulse rounded-full bg-slate-100"
+              >
+                <span className="sr-only">Loading role</span>
+              </span>
+            )}
           </div>
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

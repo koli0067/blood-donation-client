@@ -28,6 +28,9 @@ export default function CreateDonationRequestPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const requesterName = session?.user.name ?? "";
   const requesterEmail = session?.user.email ?? "";
+  const userRole = session?.user.role;
+  const roleLoaded =
+    userRole === "admin" || userRole === "volunteer" || userRole === "donor";
   const userStatus = session?.user.status === "blocked" ? "blocked" : "active";
 
   const [recipientName, setRecipientName] = useState("");
@@ -54,6 +57,12 @@ export default function CreateDonationRequestPage() {
 
     if (sessionPending || !session) {
       toast.error("Your account session is not ready. Please try again.");
+      return;
+    }
+
+    const role = session.user.role;
+    if (role !== "admin" && role !== "volunteer" && role !== "donor") {
+      toast.error("Your account role is still loading. Please try again.");
       return;
     }
 
@@ -97,7 +106,11 @@ export default function CreateDonationRequestPage() {
       }
 
       toast.success("Donation request created successfully!");
-      router.push("/dashboard/my-donation-requests");
+      const destination =
+        role === "admin" || role === "volunteer"
+          ? "/dashboard/all-donation-requests"
+          : "/dashboard/my-donation-requests";
+      router.push(destination);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Could not create request",
@@ -353,6 +366,7 @@ export default function CreateDonationRequestPage() {
               submitting ||
               sessionPending ||
               !session ||
+              !roleLoaded ||
               userStatus === "blocked"
             }
           >
