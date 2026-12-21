@@ -68,7 +68,14 @@ export default function FundingPage() {
   const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
+useEffect(() => {
+    if (sessionPending) return;
+
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+
     let active = true;
 
     const loadFunding = async () => {
@@ -111,7 +118,7 @@ export default function FundingPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [router, sessionPending, user]);
 
   const openGiveFund = () => {
     if (sessionPending) return;

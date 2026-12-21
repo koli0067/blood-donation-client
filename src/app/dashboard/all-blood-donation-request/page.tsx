@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -55,10 +56,13 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 };
 
 export default function AllBloodDonationRequestPage() {
-  const { data: session } = authClient.useSession();
-  const isAdmin = session?.user.role === "admin";
-  const isVolunteer = session?.user.role === "volunteer";
-  const userEmail = session?.user.email?.trim().toLowerCase() ?? "";
+  const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const user = session?.user;
+  const isAdmin = user?.role === "admin";
+  const isVolunteer = user?.role === "volunteer";
+  const userEmail = user?.email?.trim().toLowerCase() ?? "";
+
   const [requests, setRequests] = useState<DonationRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | DonationStatus>(
@@ -68,7 +72,15 @@ export default function AllBloodDonationRequestPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
 
+  useEffect(() => {
+    if (!sessionPending && !user) {
+      router.replace("/login");
+    }
+  }, [router, sessionPending, user]);
+
   const fetchRequests = useCallback(async () => {
+    if (sessionPending || !user) return;
+
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -81,8 +93,13 @@ export default function AllBloodDonationRequestPage() {
 
       const res = await fetch(
         `${API_BASE}/api/admin/donations?${params.toString()}`,
-        { credentials: "include" },
+        { credentials: "include", cache: "no-store" },
       );
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
 
       const json = (await res.json()) as {
         success?: boolean;
@@ -114,7 +131,7 @@ export default function AllBloodDonationRequestPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, statusFilter]);
+  }, [currentPage, router, sessionPending, statusFilter, user]);
 
   useEffect(() => {
     fetchRequests();
@@ -122,18 +139,10 @@ export default function AllBloodDonationRequestPage() {
 
   const handleStatusUpdate = async (id: string, nextStatus: DonationStatus) => {
     try {
-      const sessionToken = session?.session.token;
-      if (!sessionToken) {
-        throw new Error("Please log in to update this donation request.");
-      }
-
       const res = await fetch(`${API_BASE}/api/admin/donations/${id}/status`, {
         method: "PATCH",
         credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${sessionToken}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       });
 
@@ -156,15 +165,9 @@ export default function AllBloodDonationRequestPage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const sessionToken = session?.session.token;
-      if (!sessionToken) {
-        throw new Error("Please log in to delete this donation request.");
-      }
-
       const res = await fetch(`${API_BASE}/api/admin/donations/${id}`, {
         method: "DELETE",
         credentials: "include",
-        headers: { Authorization: `Bearer ${sessionToken}` },
       });
 
       const json = (await res.json()) as {
@@ -183,6 +186,14 @@ export default function AllBloodDonationRequestPage() {
       );
     }
   };
+
+  if (sessionPending || !user) {
+    return (
+      <div className="mx-auto max-w-6xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        Redirecting to login...
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -225,17 +236,17 @@ export default function AllBloodDonationRequestPage() {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-left text-sm">
+        <div className="w-full">
+          <table className="w-full table-fixed text-left text-sm">
             <thead className="border-b bg-slate-50/80 text-slate-600">
               <tr>
-                <th className="px-4 py-3 font-medium">Recipient</th>
-                <th className="px-4 py-3 font-medium">Location</th>
-                <th className="px-4 py-3 font-medium">Blood Group</th>
-                <th className="px-4 py-3 font-medium">Date & Time</th>
-                <th className="px-4 py-3 font-medium">Donor Info</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
+                <th className="w-[14%] px-3 py-3 font-medium">Recipient</th>
+                <th className="w-[16%] px-3 py-3 font-medium">Location</th>
+                <th className="w-[10%] px-3 py-3 font-medium">Blood Group</th>
+                <th className="w-[14%] px-3 py-3 font-medium">Date & Time</th>
+                <th className="w-[14%] px-3 py-3 font-medium">Donor Info</th>
+                <th className="w-[10%] px-3 py-3 font-medium">Status</th>
+                <th className="w-[22%] px-3 py-3 text-right font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -279,26 +290,26 @@ export default function AllBloodDonationRequestPage() {
                       key={item._id}
                       className="border-b last:border-0 hover:bg-slate-50/50"
                     >
-                      <td className="px-4 py-3 font-medium text-slate-900">
+                      <td className="break-words px-3 py-3 font-medium text-slate-900">
                         {item.recipientName}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="break-words px-3 py-3 text-slate-600">
                         {locationText || item.hospitalName || "—"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
                           {item.bloodGroup || "—"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="break-words px-3 py-3 text-slate-600">
                         {[item.donationDate, item.donationTime]
                           .filter(Boolean)
                           .join(" · ") || "—"}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="break-words px-3 py-3 text-slate-600">
                         {item.status === "inprogress" ? donorText : "—"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
                             STATUS_BADGE[item.status]
@@ -307,8 +318,8 @@ export default function AllBloodDonationRequestPage() {
                           {item.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className="inline-flex items-center gap-1.5">
+                      <td className="px-3 py-3 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
                           {!isVolunteer && item.status === "inprogress" && (
                             <>
                               <Button
@@ -458,7 +469,7 @@ export default function AllBloodDonationRequestPage() {
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>
-                        </span>
+                        </div>
                       </td>
                     </tr>
                   );

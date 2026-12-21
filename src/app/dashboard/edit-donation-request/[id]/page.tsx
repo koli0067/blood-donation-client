@@ -44,10 +44,18 @@ export default function EditDonationRequestPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const user = session?.user;
+
   const [form, setForm] = useState<RequestForm>(EMPTY_FORM);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    if (!sessionPending && !user) {
+      router.replace("/login");
+    }
+  }, [router, sessionPending, user]);
 
   const selectedDistrict = locations.find(
     (district) => district.name === form.recipientDistrict,
@@ -57,11 +65,13 @@ export default function EditDonationRequestPage() {
     [selectedDistrict],
   );
   const backHref =
-    session?.user.role === "admin"
+    user?.role === "admin"
       ? "/dashboard/all-blood-donation-request"
       : "/dashboard/my-donation-requests";
 
   useEffect(() => {
+    if (sessionPending || !user) return;
+
     let active = true;
 
     const loadRequest = async () => {
@@ -73,8 +83,15 @@ export default function EditDonationRequestPage() {
           `${DONATIONS_API}/${encodeURIComponent(id)}`,
           {
             credentials: "include",
+            cache: "no-store",
           },
         );
+
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
+
         const json = (await response.json()) as {
           success?: boolean;
           data?: DonationRequest;
@@ -118,7 +135,7 @@ export default function EditDonationRequestPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, router, sessionPending, user]);
 
   const updateField = <K extends keyof RequestForm>(
     key: K,
@@ -129,9 +146,8 @@ export default function EditDonationRequestPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const sessionToken = session?.session.token;
-    if (!sessionToken) {
-      toast.error("Please log in to update this donation request.");
+    if (sessionPending || !user) {
+      router.replace("/login");
       return;
     }
 
@@ -145,11 +161,16 @@ export default function EditDonationRequestPage() {
           credentials: "include",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${sessionToken}`,
           },
           body: JSON.stringify(form),
         },
       );
+
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       const json = (await response.json()) as {
         success?: boolean;
         message?: string;
@@ -173,6 +194,14 @@ export default function EditDonationRequestPage() {
       setSaving(false);
     }
   };
+
+  if (sessionPending || !user) {
+    return (
+      <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        Redirecting to login...
+      </div>
+    );
+  }
 
   if (loading) {
     return (

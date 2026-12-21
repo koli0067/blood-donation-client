@@ -2,7 +2,7 @@
 
 import { Droplets } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,12 @@ export default function CreateDonationRequestPage() {
   const [requestMessage, setRequestMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!sessionPending && !session) {
+      router.replace("/login");
+    }
+  }, [router, session, sessionPending]);
+
   const upazilaOptions = useMemo(() => {
     if (!recipientDistrict) return [];
     return (
@@ -56,7 +62,7 @@ export default function CreateDonationRequestPage() {
     e.preventDefault();
 
     if (sessionPending || !session) {
-      toast.error("Your account session is not ready. Please try again.");
+      router.replace("/login");
       return;
     }
 
@@ -73,13 +79,11 @@ export default function CreateDonationRequestPage() {
 
     setSubmitting(true);
     try {
-      const sessionToken = session.session.token;
       const res = await fetch(`${API_BASE}/api/admin/donations`, {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${sessionToken}`,
         },
         body: JSON.stringify({
           requesterName,
@@ -95,6 +99,11 @@ export default function CreateDonationRequestPage() {
           requestMessage,
         }),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
 
       const json = (await res.json()) as {
         success?: boolean;
@@ -119,6 +128,14 @@ export default function CreateDonationRequestPage() {
       setSubmitting(false);
     }
   };
+
+  if (sessionPending || !session) {
+    return (
+      <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        Redirecting to login...
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">

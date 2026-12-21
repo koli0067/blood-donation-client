@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
 
 type DonationRequest = {
   _id: string;
@@ -24,6 +25,9 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const PAGE_SIZE = 9;
 
 export default function DonationRequestsPage() {
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const isAuthenticated = Boolean(session?.user);
+
   const [requests, setRequests] = useState<DonationRequest[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -44,7 +48,7 @@ export default function DonationRequestsPage() {
         });
         const response = await fetch(
           `${API_BASE}/api/admin/donations?${params.toString()}`,
-          { credentials: "include" },
+          { credentials: "include", cache: "no-store" },
         );
         const json = (await response.json()) as {
           success?: boolean;
@@ -52,6 +56,15 @@ export default function DonationRequestsPage() {
           pagination?: { totalPages?: number };
           message?: string;
         };
+
+        if (response.status === 401) {
+          if (active) {
+            setRequests([]);
+            setTotalPages(1);
+            setLoadError("");
+          }
+          return;
+        }
 
         if (!response.ok || !json.success) {
           throw new Error(json.message || "Could not load donation requests.");
@@ -175,7 +188,16 @@ export default function DonationRequestsPage() {
                 <div className="mt-auto pt-5">
                   <Button
                     className="w-full"
-                    render={<Link href={`/donation-requests/${request._id}`} />}
+                    disabled={sessionPending}
+                    render={
+                      <Link
+                        href={
+                          isAuthenticated
+                            ? `/donation-requests/${request._id}`
+                            : "/login"
+                        }
+                      />
+                    }
                     nativeButton={false}
                   >
                     View request

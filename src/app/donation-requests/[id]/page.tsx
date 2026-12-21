@@ -114,7 +114,17 @@ export default function DonationRequestDetailsPage() {
   const [responding, setResponding] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const user = session?.user;
+
   useEffect(() => {
+    if (!sessionPending && !user) {
+      router.replace("/login");
+    }
+  }, [router, sessionPending, user]);
+
+  useEffect(() => {
+    if (sessionPending || !user) return;
+
     let active = true;
 
     const loadRequest = async () => {
@@ -126,9 +136,17 @@ export default function DonationRequestDetailsPage() {
           `${DONATIONS_API}/${encodeURIComponent(id)}`,
           {
             credentials: "include",
+            cache: "no-store",
           },
         );
         const json = await readApiResponse<DonationRequest>(response);
+
+        if (response.status === 401) {
+          if (active) {
+            router.replace("/login");
+          }
+          return;
+        }
 
         if (!response.ok || !json.success || !json.data) {
           throw new Error(
@@ -155,9 +173,8 @@ export default function DonationRequestDetailsPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, router, sessionPending, user]);
 
-  const user = session?.user;
   const isOwnRequest = Boolean(
     request &&
       user &&
@@ -174,17 +191,12 @@ export default function DonationRequestDetailsPage() {
 
     setResponding(true);
     try {
-      const headers: HeadersInit = { "Content-Type": "application/json" };
-      if (session.session.token) {
-        headers.Authorization = `Bearer ${session.session.token}`;
-      }
-
       const response = await fetch(
         `${DONATIONS_API}/${encodeURIComponent(id)}/status`,
         {
           method: "PATCH",
           credentials: "include",
-          headers,
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             status: "inprogress",
             donorInfo: {
@@ -223,6 +235,25 @@ export default function DonationRequestDetailsPage() {
     }
   };
 
+  const role = user?.role?.toLowerCase();
+  const isStaff = role === "admin" || role === "volunteer";
+  const backPath = isStaff
+    ? "/dashboard/all-donation-requests"
+    : "/dashboard/my-donation-requests";
+  const backLabel = isStaff
+    ? "Back to all requests"
+    : "Back to my requests";
+
+  if (sessionPending || !user) {
+    return (
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          Redirecting to login...
+        </div>
+      </main>
+    );
+  }
+
   if (loading) {
     return (
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
@@ -243,10 +274,11 @@ export default function DonationRequestDetailsPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => router.push("/dashboard/my-donation-requests")}
+            disabled={sessionPending}
+            onClick={() => router.push(backPath)}
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to my requests
+            {backLabel}
           </Button>
         </div>
       </main>
@@ -257,17 +289,6 @@ export default function DonationRequestDetailsPage() {
     .filter(Boolean)
     .join(", ");
   const status = request.status || "unknown";
-
-  const role = user?.role?.toLowerCase();
-const isStaff = role === "admin" || role === "volunteer";
-
-const backPath = isStaff
-  ? "/dashboard/all-donation-requests"
-  : "/dashboard/my-donation-requests";
-
-const backLabel = isStaff
-  ? "Back to all requests"
-  : "Back to my requests";
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -364,14 +385,6 @@ const backLabel = isStaff
             <Button type="button" disabled>
               This is your own request
             </Button>
-          ) : !user && sessionPending ? (
-            <Button type="button" disabled>
-              Checking account...
-            </Button>
-          ) : !user ? (
-            <Button render={<Link href="/login" />} nativeButton={false}>
-              Log in to respond
-            </Button>
           ) : (
             <Button
               type="button"
@@ -384,29 +397,19 @@ const backLabel = isStaff
         </section>
       )}
 
-      {/* <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.push("/dashboard/my-donation-requests")}
+          disabled={sessionPending}
+          onClick={() => router.push(backPath)}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to my requests
+          {backLabel}
         </Button>
-      </div> */}
-      <div className="flex flex-wrap gap-3">
-  <Button
-    type="button"
-    variant="outline"
-    disabled={!user} // রোল লোড হওয়ার আগে ভুল রুটে যাওয়া ঠেকাতে চাইলে
-    onClick={() => router.push(backPath)}
-  >
-    <ArrowLeft className="mr-2 h-4 w-4" />
-    {backLabel}
-  </Button>
-</div>;
+      </div>
 
-      {confirmOpen && user && (
+      {confirmOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <section
             role="dialog"

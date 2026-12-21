@@ -9,8 +9,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { issueJwtToken } from "@/lib/jwt";
 
 type AuthUserWithMeta = {
+  id?: string;
+  email?: string;
   role?: string | null;
   status?: string | null;
 };
@@ -46,6 +49,14 @@ export default function LoginPage() {
       const rawRole = authUser?.role;
       const role =
         rawRole === "volunteer" || rawRole === "admin" ? rawRole : "donor";
+
+      if (authUser?.id && authUser?.email) {
+        await issueJwtToken({
+          id: authUser.id,
+          email: authUser.email,
+          role,
+        });
+      }
 
       toast.success(`Logged in as ${role}.`);
       router.replace("/dashboard");

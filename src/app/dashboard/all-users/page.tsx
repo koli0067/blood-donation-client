@@ -8,6 +8,7 @@ import {
   UserX,
   Users,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -20,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { authClient } from "@/lib/auth-client";
 
 type UserRole = "donor" | "volunteer" | "admin";
 type UserStatus = "active" | "blocked";
@@ -38,6 +40,11 @@ const API_BASE =
 const ITEMS_PER_PAGE = 5;
 
 export default function AllUsersPage() {
+  const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const currentUser = session?.user;
+  const isAdmin = currentUser?.role === "admin";
+
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | UserStatus>("all");
@@ -45,7 +52,22 @@ export default function AllUsersPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
 
+  useEffect(() => {
+    if (sessionPending) return;
+
+    if (!currentUser) {
+      router.replace("/login");
+      return;
+    }
+
+    if (!isAdmin) {
+      router.replace("/dashboard");
+    }
+  }, [currentUser, isAdmin, router, sessionPending]);
+
   const fetchUsers = useCallback(async () => {
+    if (sessionPending || !currentUser || !isAdmin) return;
+
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -56,9 +78,23 @@ export default function AllUsersPage() {
         params.set("status", statusFilter);
       }
 
-      const res = await fetch(`${API_BASE}/api/admin/users?${params.toString()}`, {
-        credentials: "include",
-      });
+      const res = await fetch(
+        `${API_BASE}/api/admin/users?${params.toString()}`,
+        {
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
+      if (res.status === 403) {
+        router.replace("/dashboard");
+        return;
+      }
 
       const json = (await res.json()) as {
         success?: boolean;
@@ -88,7 +124,7 @@ export default function AllUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, statusFilter]);
+  }, [currentPage, currentUser, isAdmin, router, sessionPending, statusFilter]);
 
   useEffect(() => {
     fetchUsers();
@@ -102,6 +138,16 @@ export default function AllUsersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
+      if (res.status === 403) {
+        router.replace("/dashboard");
+        return;
+      }
 
       const json = (await res.json()) as { success?: boolean; message?: string };
       if (!res.ok || !json.success) {
@@ -128,6 +174,16 @@ export default function AllUsersPage() {
         body: JSON.stringify({ role: nextRole }),
       });
 
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
+      if (res.status === 403) {
+        router.replace("/dashboard");
+        return;
+      }
+
       const json = (await res.json()) as { success?: boolean; message?: string };
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to update role");
@@ -141,6 +197,14 @@ export default function AllUsersPage() {
       );
     }
   };
+
+  if (sessionPending || !currentUser || !isAdmin) {
+    return (
+      <div className="mx-auto max-w-6xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        Redirecting...
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

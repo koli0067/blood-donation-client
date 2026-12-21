@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -54,9 +55,11 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
 };
 
 export default function MyDonationRequestsPage() {
+  const router = useRouter();
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const userEmail = session?.user.email?.trim().toLowerCase() ?? "";
-  const isVolunteer = session?.user.role === "volunteer";
+  const currentUser = session?.user;
+  const userEmail = currentUser?.email?.trim().toLowerCase() ?? "";
+  const isVolunteer = currentUser?.role === "volunteer";
   const [requests, setRequests] = useState<DonationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | DonationStatus>(
@@ -67,9 +70,15 @@ export default function MyDonationRequestsPage() {
   const [totalItems, setTotalItems] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<DonationItem | null>(null);
 
+  useEffect(() => {
+    if (!sessionPending && !currentUser) {
+      router.replace("/login");
+    }
+  }, [currentUser, router, sessionPending]);
+
   const fetchMyRequests = useCallback(async () => {
     if (sessionPending) return;
-    if (!userEmail) {
+    if (!currentUser || !userEmail) {
       setRequests([]);
       setLoading(false);
       return;
@@ -89,7 +98,13 @@ export default function MyDonationRequestsPage() {
 
       const res = await fetch(`${DONATIONS_API}/my?${params.toString()}`, {
         credentials: "include",
+        cache: "no-store",
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
 
       const json = (await res.json()) as {
         success?: boolean;
@@ -118,7 +133,7 @@ export default function MyDonationRequestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, sessionPending, statusFilter, userEmail]);
+  }, [currentPage, currentUser, router, sessionPending, statusFilter, userEmail]);
 
   useEffect(() => {
     fetchMyRequests();
@@ -129,20 +144,20 @@ export default function MyDonationRequestsPage() {
     nextStatus: DonationStatus,
   ) => {
     try {
-      const sessionToken = session?.session.token;
-      if (!sessionToken) {
-        throw new Error("Please log in to update this donation request.");
-      }
-
       const res = await fetch(`${DONATIONS_API}/${id}/status`, {
         method: "PATCH",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${sessionToken}`,
         },
         body: JSON.stringify({ status: nextStatus }),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       const json = (await res.json()) as {
         success?: boolean;
         message?: string;
@@ -162,16 +177,16 @@ export default function MyDonationRequestsPage() {
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     try {
-      const sessionToken = session?.session.token;
-      if (!sessionToken) {
-        throw new Error("Please log in to delete this donation request.");
-      }
-
       const res = await fetch(`${DONATIONS_API}/${deleteTarget._id}`, {
         method: "DELETE",
         credentials: "include",
-        headers: { Authorization: `Bearer ${sessionToken}` },
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       const json = (await res.json()) as {
         success?: boolean;
         message?: string;
@@ -188,6 +203,14 @@ export default function MyDonationRequestsPage() {
       );
     }
   };
+
+  if (sessionPending || !currentUser) {
+    return (
+      <div className="mx-auto max-w-6xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        Redirecting to login...
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

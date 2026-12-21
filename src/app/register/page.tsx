@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import locations from "@/data/bangladesh-locations.json";
 import { authClient } from "@/lib/auth-client";
+import { issueJwtToken } from "@/lib/jwt";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const DEFAULT_AVATAR_URL = "https://placehold.co/200x200/png?text=Donor";
@@ -95,7 +96,7 @@ export default function RegisterPage() {
         avatarUrl = uploadResult.url;
       }
 
-      const { error } = await authClient.signUp.email({
+     const { data, error } = await authClient.signUp.email({
         name: String(formData.get("name") ?? "").trim(),
         email: String(formData.get("email") ?? "").trim().toLowerCase(),
         password,
@@ -110,8 +111,17 @@ export default function RegisterPage() {
         return;
       }
 
+      if (data?.user?.id && data?.user?.email) {
+        await issueJwtToken({
+          id: data.user.id,
+          email: data.user.email,
+          role: "donor",
+        });
+      }
+
       toast.success("Account created. Welcome to BloodLink!");
       router.replace("/dashboard");
+      router.refresh();
     } catch (error) {
       toast.error(
         error instanceof Error

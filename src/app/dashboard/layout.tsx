@@ -49,7 +49,6 @@ type SessionUser = {
 const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   donor: [
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    
     {
       label: "Create Request",
       href: "/dashboard/create-donation-request",
@@ -61,11 +60,10 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
       icon: HeartHandshake,
     },
     { label: "Profile", href: "/dashboard/profile", icon: User },
-    { label: "Funding", href: "/funding", icon: Wallet},
+    { label: "Funding", href: "/funding", icon: Wallet },
   ],
   volunteer: [
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    
     {
       label: "Create Request",
       href: "/dashboard/create-donation-request",
@@ -77,7 +75,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
       icon: ListChecks,
     },
     { label: "Profile", href: "/dashboard/profile", icon: User },
-    { label: "Funding", href: "/funding", icon: Wallet},
+    { label: "Funding", href: "/funding", icon: Wallet },
   ],
   admin: [
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -93,7 +91,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     },
     { label: "All Users", href: "/dashboard/all-users", icon: Users },
     { label: "Profile", href: "/dashboard/profile", icon: User },
-    { label: "Funding", href: "/funding", icon: Wallet},
+    { label: "Funding", href: "/funding", icon: Wallet },
   ],
 };
 
@@ -113,11 +111,20 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const role = isRole(user?.role) ? user.role : null;
   const navItems = role ? ROLE_NAV_ITEMS[role] : [];
+  const isAdminOnlyRoute = pathname.startsWith("/dashboard/all-users");
+  const isUnauthorizedRoute = Boolean(user) && isAdminOnlyRoute && role !== "admin";
 
   // login না থাকলে login পেজে পাঠাবে
   useEffect(() => {
-    if (!isPending && !user && !isLoggingOut) router.replace("/login");
-  }, [isPending, user, isLoggingOut, router]);
+    if (!isPending && !user && !isLoggingOut) {
+      router.replace("/login");
+      return;
+    }
+
+    if (!isPending && user && isAdminOnlyRoute && role !== "admin") {
+      router.replace("/dashboard");
+    }
+  }, [isAdminOnlyRoute, isLoggingOut, isPending, role, router, user]);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -285,9 +292,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          {isPending || !user ? (
+          {isPending || !user || isUnauthorizedRoute ? (
             <div className="rounded-xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500">
-              Loading dashboard...
+              {isUnauthorizedRoute ? "Redirecting..." : "Loading dashboard..."}
             </div>
           ) : (
             <motion.div

@@ -1,6 +1,6 @@
-
 "use client";
 
+import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -56,7 +56,14 @@ function getProfileData(user: ProfileUser): ProfileDraft {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
+
+  useEffect(() => {
+    if (!isPending && !session) {
+      router.replace("/login");
+    }
+  }, [isPending, router, session]);
 
   if (isPending) {
     return (
@@ -72,7 +79,7 @@ export default function ProfilePage() {
     return (
       <div className="flex min-h-60 items-center justify-center">
         <p className="text-sm text-slate-500">
-          Please login to view your profile.
+          Redirecting to login...
         </p>
       </div>
     );
@@ -82,6 +89,7 @@ export default function ProfilePage() {
 }
 
 function ProfileForm({ user }: { user: ProfileUser }) {
+  const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -169,8 +177,14 @@ function ProfileForm({ user }: { user: ProfileUser }) {
 
         const response = await fetch("/api/upload/avatar", {
           method: "POST",
+          credentials: "include",
           body: uploadData,
         });
+
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
 
         const result = (await response.json()) as {
           url?: string;
@@ -209,6 +223,7 @@ function ProfileForm({ user }: { user: ProfileUser }) {
 
       // Refresh session data
       await authClient.getSession();
+      router.refresh();
     } catch (error) {
       toast.error(
         error instanceof Error
