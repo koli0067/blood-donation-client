@@ -95,10 +95,15 @@ export default function MyDonationRequestsPage() {
       if (statusFilter !== "all") {
         params.set("status", statusFilter);
       }
-
+     const token = localStorage.getItem('bloodlink_jwt_token')
       const res = await fetch(`${DONATIONS_API}/my?${params.toString()}`, {
         credentials: "include",
         cache: "no-store",
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type':'application/json'
+
+        }
       });
 
       if (res.status === 401) {
@@ -139,16 +144,22 @@ export default function MyDonationRequestsPage() {
     fetchMyRequests();
   }, [fetchMyRequests]);
 
-  const handleStatusChange = async (
+
+
+
+
+const handleStatusChange = async (
     id: string,
     nextStatus: DonationStatus,
   ) => {
     try {
+      const token = localStorage.getItem("bloodlink_jwt_token");
       const res = await fetch(`${DONATIONS_API}/${id}/status`, {
         method: "PATCH",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ status: nextStatus }),
       });
@@ -174,12 +185,18 @@ export default function MyDonationRequestsPage() {
     }
   };
 
-  const confirmDelete = async () => {
+
+
+const confirmDelete = async () => {
     if (!deleteTarget) return;
     try {
+      const token = localStorage.getItem("bloodlink_jwt_token");
       const res = await fetch(`${DONATIONS_API}/${deleteTarget._id}`, {
         method: "DELETE",
         credentials: "include",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       });
 
       if (res.status === 401) {

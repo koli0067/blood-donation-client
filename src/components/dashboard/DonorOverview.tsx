@@ -22,6 +22,7 @@ import type { DonationItem, DonationStatus } from "./overview-types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const DONATIONS_API = `${API_BASE}/api/admin/donations`;
+const TOKEN_STORAGE_KEY = "bloodlink_jwt_token";
 
 const STATUS_BADGE: Record<DonationStatus, string> = {
   pending: "bg-amber-100 text-amber-800",
@@ -29,6 +30,18 @@ const STATUS_BADGE: Record<DonationStatus, string> = {
   done: "bg-emerald-100 text-emerald-800",
   canceled: "bg-rose-100 text-rose-800",
 };
+
+function getAuthHeaders(extra?: HeadersInit): HeadersInit {
+  const token =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem(TOKEN_STORAGE_KEY)
+      : null;
+
+  return {
+    ...(extra ?? {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 export default function DonorOverview() {
   const router = useRouter();
@@ -58,7 +71,15 @@ export default function DonorOverview() {
       });
       const res = await fetch(`${DONATIONS_API}/my?${params.toString()}`, {
         credentials: "include",
+        cache: "no-store",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       const json = (await res.json()) as {
         success?: boolean;
         data?: DonationItem[];
@@ -75,7 +96,7 @@ export default function DonorOverview() {
     } finally {
       setRequestsLoading(false);
     }
-  }, [authPending, session, userEmail]);
+  }, [authPending, router, session, userEmail]);
 
   useEffect(() => {
     if (!authPending && !session) {
@@ -94,9 +115,15 @@ export default function DonorOverview() {
       const res = await fetch(`${DONATIONS_API}/${id}/status`, {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ status: nextStatus }),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       const json = (await res.json()) as {
         success?: boolean;
         message?: string;
@@ -119,7 +146,14 @@ export default function DonorOverview() {
       const res = await fetch(`${DONATIONS_API}/${deleteTarget._id}`, {
         method: "DELETE",
         credentials: "include",
+        headers: getAuthHeaders(),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
       const json = (await res.json()) as {
         success?: boolean;
         message?: string;

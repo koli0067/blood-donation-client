@@ -19,6 +19,7 @@ import {
   formatFundingCurrency,
   getFundingSummary,
 } from "@/lib/funding-summary";
+import { getJwtToken } from "@/lib/jwt";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import RecentRequestsTable from "./RecentRequestsTable";
 import type {
@@ -30,6 +31,14 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const DONATIONS_API = `${API_BASE}/api/admin/donations`;
+
+function getAuthHeaders(extra?: HeadersInit): HeadersInit {
+  const token = getJwtToken();
+  return {
+    ...(extra ?? {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 type AdminVolunteerOverviewProps = {
   userRole: Exclude<UserRole, "donor">;
@@ -62,9 +71,15 @@ export default function AdminVolunteerOverview({
     if (authPending || !session) return;
     setStatsLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/stats`, {
+     const res = await fetch(`${API_BASE}/api/admin/stats`, {
         credentials: "include",
+        cache: "no-store",
+        headers: getAuthHeaders(),
       });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
       const json = (await res.json()) as {
         success?: boolean;
         data?: OverviewStats & { totalFunds?: number };
@@ -84,7 +99,7 @@ export default function AdminVolunteerOverview({
     } finally {
       setStatsLoading(false);
     }
-  }, [authPending, session]);
+  }, [authPending,router, session]);
 
   const fetchFundingTotal = useCallback(async () => {
     setFundingLoading(true);
@@ -92,6 +107,7 @@ export default function AdminVolunteerOverview({
     try {
       const res = await fetch(`${API_BASE}/api/funding`, {
         credentials: "include",
+        headers: getAuthHeaders(),
         cache: "no-store",
       });
       const json = (await res.json()) as FundingResponse;
@@ -119,8 +135,13 @@ export default function AdminVolunteerOverview({
       const params = new URLSearchParams({ page: "1", limit: "5" });
       const res = await fetch(`${DONATIONS_API}?${params.toString()}`, {
         credentials: "include",
+        headers: getAuthHeaders(),
         cache: "no-store",
       });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
       const json = (await res.json()) as {
         success?: boolean;
         data?: DonationItem[];
@@ -135,7 +156,7 @@ export default function AdminVolunteerOverview({
     } finally {
       setDonationsLoading(false);
     }
-  }, [authPending, session]);
+  }, [authPending,router, session]);
 
   useEffect(() => {
     if (!authPending && !session) {
@@ -165,9 +186,13 @@ export default function AdminVolunteerOverview({
       const res = await fetch(`${DONATIONS_API}/${id}/status`, {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ status: nextStatus }),
       });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
       const json = (await res.json()) as {
         success?: boolean;
         message?: string;
@@ -190,7 +215,12 @@ export default function AdminVolunteerOverview({
       const res = await fetch(`${DONATIONS_API}/${deleteTarget._id}`, {
         method: "DELETE",
         credentials: "include",
+        headers: getAuthHeaders(),
       });
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
       const json = (await res.json()) as {
         success?: boolean;
         message?: string;

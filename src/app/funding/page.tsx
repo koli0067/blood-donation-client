@@ -82,10 +82,23 @@ useEffect(() => {
       setLoading(true);
       setLoadError("");
       try {
+        const token =
+          typeof window !== "undefined"
+            ? window.localStorage.getItem("bloodlink_jwt_token")
+            : null;
+
         const response = await fetch(`${API_BASE}/api/funding`, {
           credentials: "include",
           cache: "no-store",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
         });
+
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
         const json = await readJson<FundingResponse>(response);
 
         if (!response.ok || json.success === false) {
@@ -144,14 +157,22 @@ useEffect(() => {
       return;
     }
 
-    setSubmitting(true);
+   setSubmitting(true);
     try {
+      const token =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("bloodlink_jwt_token")
+          : null;
+
       const response = await fetch(
         `${API_BASE}/api/funding/create-checkout-session`,
         {
           method: "POST",
           credentials: "include",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           body: JSON.stringify({
             amount: numericAmount,
             donorName: user.name,
@@ -159,6 +180,11 @@ useEffect(() => {
           }),
         },
       );
+
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
       const json = await readJson<{
         success?: boolean;
         data?: { url?: string };

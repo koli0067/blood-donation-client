@@ -46,6 +46,19 @@ type DonationRequestRow = {
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const TOKEN_STORAGE_KEY = "bloodlink_jwt_token";
+
+function getAuthHeaders(extra?: HeadersInit): HeadersInit {
+  const token =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem(TOKEN_STORAGE_KEY)
+      : null;
+
+  return {
+    ...(extra ?? {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 const ITEMS_PER_PAGE = 5;
 
 const STATUS_BADGE: Record<DonationStatus, string> = {
@@ -91,9 +104,13 @@ export default function AllBloodDonationRequestPage() {
         params.set("status", statusFilter);
       }
 
-      const res = await fetch(
+     const res = await fetch(
         `${API_BASE}/api/admin/donations?${params.toString()}`,
-        { credentials: "include", cache: "no-store" },
+        {
+          credentials: "include",
+          cache: "no-store",
+          headers: getAuthHeaders(),
+        },
       );
 
       if (res.status === 401) {
@@ -139,12 +156,17 @@ export default function AllBloodDonationRequestPage() {
 
   const handleStatusUpdate = async (id: string, nextStatus: DonationStatus) => {
     try {
-      const res = await fetch(`${API_BASE}/api/admin/donations/${id}/status`, {
+     const res = await fetch(`${API_BASE}/api/admin/donations/${id}/status`, {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ status: nextStatus }),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
 
       const json = (await res.json()) as {
         success?: boolean;
@@ -165,10 +187,16 @@ export default function AllBloodDonationRequestPage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const res = await fetch(`${API_BASE}/api/admin/donations/${id}`, {
+     const res = await fetch(`${API_BASE}/api/admin/donations/${id}`, {
         method: "DELETE",
         credentials: "include",
+        headers: getAuthHeaders(),
       });
+
+      if (res.status === 401) {
+        router.replace("/login");
+        return;
+      }
 
       const json = (await res.json()) as {
         success?: boolean;

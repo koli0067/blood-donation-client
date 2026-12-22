@@ -37,6 +37,21 @@ type UserRow = {
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+  const TOKEN_STORAGE_KEY = "bloodlink_jwt_token";
+
+function getAuthHeaders(extra?: HeadersInit): HeadersInit {
+  const token =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem(TOKEN_STORAGE_KEY)
+      : null;
+
+  return {
+    ...(extra ?? {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 const ITEMS_PER_PAGE = 5;
 
 export default function AllUsersPage() {
@@ -78,11 +93,12 @@ export default function AllUsersPage() {
         params.set("status", statusFilter);
       }
 
-      const res = await fetch(
+     const res = await fetch(
         `${API_BASE}/api/admin/users?${params.toString()}`,
         {
           credentials: "include",
           cache: "no-store",
+          headers: getAuthHeaders(),
         },
       );
 
@@ -135,7 +151,7 @@ export default function AllUsersPage() {
       const res = await fetch(`${API_BASE}/api/admin/users/${userId}/status`, {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ status: nextStatus }),
       });
 
@@ -170,7 +186,7 @@ export default function AllUsersPage() {
       const res = await fetch(`${API_BASE}/api/admin/users/${userId}/role`, {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ role: nextRole }),
       });
 

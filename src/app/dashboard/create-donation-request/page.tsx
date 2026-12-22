@@ -77,13 +77,19 @@ export default function CreateDonationRequestPage() {
       return;
     }
 
-    setSubmitting(true);
+setSubmitting(true);
     try {
+      const token =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("bloodlink_jwt_token")
+          : null;
+
       const res = await fetch(`${API_BASE}/api/admin/donations`, {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           requesterName,

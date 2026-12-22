@@ -33,8 +33,8 @@ export default function DashboardOverviewPage() {
   if (!session) {
     return <DashboardLoading label="Redirecting to login..." />;
   }
-
-  switch (session.user.role) {
+ 
+ switch (session.user.role) {
     case "admin":
       return <AdminOverview />;
     case "volunteer":

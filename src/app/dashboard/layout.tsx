@@ -126,13 +126,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
   }, [isAdminOnlyRoute, isLoggingOut, isPending, role, router, user]);
 
-  const handleLogout = async () => {
+const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
       const { error } = await authClient.signOut();
       if (error) {
         toast.error(error.message || "Could not log out. Please try again.");
         return;
+      }
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem("bloodlink_jwt_token");
       }
       setMobileOpen(false);
       toast.success("Logged out successfully");

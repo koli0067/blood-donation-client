@@ -1,5 +1,12 @@
 import type { NextConfig } from "next";
 
+const rawBackendUrl =
+  process.env.BACKEND_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://blood-donation-server-lemon.vercel.app";
+
+const backendUrl = rawBackendUrl.replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
@@ -13,6 +20,14 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/backend/:path*",
+        destination: `${backendUrl}/:path*`,
+      },
+    ];
   },
 };
 

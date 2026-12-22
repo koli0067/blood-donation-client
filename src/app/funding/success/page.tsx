@@ -89,10 +89,20 @@ function PaymentSuccessContent() {
 
       setPaymentState({ status: "loading" });
       try {
+        const token =
+          typeof window !== "undefined"
+            ? window.localStorage.getItem("bloodlink_jwt_token")
+            : null;
+
         const params = new URLSearchParams({ session_id: sessionId });
         const response = await fetch(
           `${API_BASE}/api/funding/verify?${params.toString()}`,
-          { credentials: "include" },
+          {
+            credentials: "include",
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          },
         );
         const json = await readJson<VerifyResponse>(response);
 

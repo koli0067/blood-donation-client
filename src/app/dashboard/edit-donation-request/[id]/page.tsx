@@ -79,11 +79,19 @@ export default function EditDonationRequestPage() {
       setLoadError("");
 
       try {
+        const token =
+          typeof window !== "undefined"
+            ? window.localStorage.getItem("bloodlink_jwt_token")
+            : null;
+
         const response = await fetch(
           `${DONATIONS_API}/${encodeURIComponent(id)}`,
           {
             credentials: "include",
             cache: "no-store",
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
           },
         );
 
@@ -153,7 +161,12 @@ export default function EditDonationRequestPage() {
 
     setSaving(true);
 
-    try {
+   try {
+      const token =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("bloodlink_jwt_token")
+          : null;
+
       const response = await fetch(
         `${DONATIONS_API}/${encodeURIComponent(id)}`,
         {
@@ -161,6 +174,7 @@ export default function EditDonationRequestPage() {
           credentials: "include",
           headers: {
             "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify(form),
         },

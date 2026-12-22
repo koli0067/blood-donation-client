@@ -40,6 +40,19 @@ type DonationRequest = {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const DONATIONS_API = `${API_BASE}/api/admin/donations`;
+const TOKEN_STORAGE_KEY = "bloodlink_jwt_token";
+
+function getAuthHeaders(extra?: HeadersInit): HeadersInit {
+  const token =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem(TOKEN_STORAGE_KEY)
+      : null;
+
+  return {
+    ...(extra ?? {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
@@ -132,11 +145,12 @@ export default function DonationRequestDetailsPage() {
       setLoadError("");
 
       try {
-        const response = await fetch(
+       const response = await fetch(
           `${DONATIONS_API}/${encodeURIComponent(id)}`,
           {
             credentials: "include",
             cache: "no-store",
+            headers: getAuthHeaders(),
           },
         );
         const json = await readApiResponse<DonationRequest>(response);
@@ -191,12 +205,12 @@ export default function DonationRequestDetailsPage() {
 
     setResponding(true);
     try {
-      const response = await fetch(
+       const response = await fetch(
         `${DONATIONS_API}/${encodeURIComponent(id)}/status`,
         {
           method: "PATCH",
           credentials: "include",
-          headers: { "Content-Type": "application/json" },
+          headers: getAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
             status: "inprogress",
             donorInfo: {
@@ -206,6 +220,13 @@ export default function DonationRequestDetailsPage() {
           }),
         },
       );
+
+      if (response.status === 401) {
+        setConfirmOpen(false);
+        router.replace("/login");
+        return;
+      }
+
       const json = await readApiResponse<never>(response);
 
       if (!response.ok || json.success === false) {
