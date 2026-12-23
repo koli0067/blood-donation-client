@@ -1,4 +1,3 @@
-import { setServers } from "node:dns";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
 import { bearer } from "better-auth/plugins";
@@ -10,10 +9,6 @@ const authUrl = process.env.BETTER_AUTH_URL;
 
 if (!mongoUrl) {
   throw new Error("MONGODB_URL is required to initialize authentication.");
-}
-
-if (mongoUrl.startsWith("mongodb+srv://")) {
-  setServers(["8.8.8.8", "1.1.1.1"]);
 }
 
 if (!authSecret) {
@@ -28,15 +23,49 @@ if (!authUrl) {
 
 declare global {
   var bloodLinkMongoClient: MongoClient | undefined;
+  var bloodLinkMongoConnectPromise: Promise<MongoClient> | undefined;
 }
 
-const client =
-  globalThis.bloodLinkMongoClient ??
-  new MongoClient(mongoUrl, { serverSelectionTimeoutMS: 10_000 });
-
-if (process.env.NODE_ENV !== "production") {
-  globalThis.bloodLinkMongoClient = client;
+function createMongoClient(): MongoClient {
+  return new MongoClient(mongoUrl!, {
+    serverSelectionTimeoutMS: 10_000,
+    maxPoolSize: 10,
+  });
 }
+
+async function getMongoClient(): Promise<MongoClient> {
+  let client = globalThis.bloodLinkMongoClient;
+
+  if (!client) {
+    client = createMongoClient();
+    globalThis.bloodLinkMongoClient = client;
+  }
+
+  if (!globalThis.bloodLinkMongoConnectPromise) {
+    globalThis.bloodLinkMongoConnectPromise = client
+      .connect()
+      .catch(async (error) => {
+        globalThis.bloodLinkMongoConnectPromise = undefined;
+        try {
+          await client?.close();
+        } catch {
+          // ignore close errors during recovery
+        }
+        const freshClient = createMongoClient();
+        globalThis.bloodLinkMongoClient = freshClient;
+        return freshClient.connect();
+      });
+  }
+
+  try {
+    return await globalThis.bloodLinkMongoConnectPromise;
+  } catch (error) {
+    globalThis.bloodLinkMongoConnectPromise = undefined;
+    throw error;
+  }
+}
+
+const client = await getMongoClient();
 
 const database = process.env.MONGODB_DB_NAME
   ? client.db(process.env.MONGODB_DB_NAME)
